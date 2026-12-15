@@ -1,4 +1,4 @@
-/* 仅用 Node 标准库。更新设计稿后执行 node tools/build.cjs */
+/* 离线版只需 Node 标准库。另加 --pages 可生成网页版。 */
 const fs = require('node:fs');
 const path = require('node:path');
 process.chdir(path.resolve(__dirname, '..'));
@@ -60,3 +60,4 @@ if (!html.includes('<style>') || /<(?:link|script) [^>]*(?:src|href)=/.test(html
 fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/叶老师趣味数学.html', html);
 console.log('已打包 dist/叶老师趣味数学.html，含 ' + ids.length + ' 段 qinqin 语音');
+if (process.argv.includes('--pages')) require('./pages.cjs')(ids);
