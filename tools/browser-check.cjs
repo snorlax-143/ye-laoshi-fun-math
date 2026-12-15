@@ -47,28 +47,72 @@ async function check() {
     await click('node/N16');
     await p.locator('dialog a[href="#N11"]').click();
     await p.waitForSelector('.game');
+    // 对照点心题的加减按钮，跳题后应保留各自的操作记录。
+    await p.goto(url + '#N04');
+    await p.waitForFunction(() => playing.id === 'N04');
+    await p.setViewportSize({ width: 375, height: 805 });
+    assert.equal(await p.locator('.stepper output').textContent(), '0 个');
+    assert(await p.getByRole('button', { name: '减少每桌' }).isDisabled());
+    await click('step/0/1');
+    await click('question/1');
+    assert.equal(await p.locator('.stepper output').textContent(), '0 个');
+    await click('step/0/1');
+    await click('step/0/1');
+    await click('question/0');
+    assert.equal(await p.locator('.stepper output').textContent(), '1 个');
+    await click('step/0/-1');
+    assert.equal(await p.locator('.stepper output').textContent(), '0 个');
+    await click('question/1');
+    assert.equal(await p.locator('.stepper output').textContent(), '2 个');
+    await click('retry');
+    assert.equal(await p.locator('.stepper output').textContent(), '0 个');
+    // 直接演示最后一题不能拿星。继续练习时回到第一道未独立完成的题。
+    await click('question/0');
+    await click('teacher');
+    await click('demo');
+    await click('advance');
+    await click('advance');
+    await click('question/3');
+    await click('teacher');
+    await click('demo');
+    await click('next');
+    assert.equal(await p.evaluate(() => hasStar('N04')), false);
+    await click('independent');
+    assert.deepEqual(await p.evaluate(() => [keyOf(), phase, completed]), [0, 'play', 0]);
+    await p.setViewportSize({ width: 1366, height: 820 });
     await p.goto(url + '#G04');
     await p.waitForSelector('[data-touch="0"]');
     await p.locator('[data-touch="0"]').first().focus();
     await p.keyboard.press('Enter');
     for (let i = 1; i < 4; i++) await p.locator('[data-touch="0"][data-value="' + i + '"]').click();
+    await click('step/1/1');
+    await click('question/2');
+    assert.deepEqual(await p.evaluate(() => values), [0, 0]);
+    await click('advance');
+    await click('prev');
+    assert.deepEqual(await p.evaluate(() => values), [15, 2]);
+    for (let j = 1; j < 10; j++) await click('step/1/1');
     await click('check');
     await p.waitForSelector('#feedback.yes');
+    await p.reload();
+    assert.equal(await p.evaluate(() => keyOf()), 1);
     const ids = await p.evaluate(() => games.map((c) => c.id));
-    let rounds = 0;
+    let questions = 0;
     for (const [i, id] of ids.entries()) {
-      await p.setViewportSize(i % 2 ? { width: 360, height: 790 } : { width: 1280, height: 760 });
+      await p.setViewportSize(
+        (i + Number(!!process.env.ANIMATE)) % 2 ? { width: 360, height: 790 } : { width: 1280, height: 760 },
+      );
       await p.goto(url + '#' + id);
       await p.waitForFunction((id) => playing.id === id, id);
-      if (!i) await click('retry');
-      rounds += await p.evaluate(() => {
+      if (id === 'G04') await click('question/0');
+      questions += await p.evaluate(() => {
         const press = (act) => {
           const node = document.querySelector('[data-do="' + act + '"]');
           if (!node || node.disabled) throw Error(playing.id + ' ' + roundIndex + ' 无法操作 ' + act);
           node.click();
         };
         const assert = (v, t) => {
-          if (!v) throw Error(playing.id + ' ' + roundIndex + ' ' + t);
+          if (!v) throw Error(playing.id + ' ' + roundIndex + '/' + question + ' ' + t);
         };
         const fit = () => {
           assert(document.documentElement.scrollWidth <= innerWidth + 1, '横向溢出');
@@ -85,29 +129,39 @@ async function check() {
             );
           }
         };
-        const total = steps();
+        const total = steps() * size();
         for (let r = 0; r < total; r++) {
           const t = current();
+          assert(keyOf() === r, '题目顺序');
+          assert($('[data-do="question/' + question + '"]').getAttribute('aria-pressed') === 'true', '题号');
+          assert(document.querySelectorAll('.qbtn').length === 4, '题量');
+          assert(!document.querySelector('input[type=range],[role=slider]'), '不应有滑块');
+          assert(
+            document.querySelectorAll('.stepper').length === t.controls.filter((c) => c.type === 'step').length,
+            '加减按钮',
+          );
+          for (const el of document.querySelectorAll('.game button')) {
+            assert(el.textContent.trim() || el.getAttribute('aria-label'), '图标没有说明');
+          }
+          const prior = completed;
           fit();
           press('hint');
           press('check');
-          assert(phase === 'play' && feedback === 'miss', '错答被接受');
+          assert(phase === 'play' && feedback === 'miss' && $('#feedback').textContent.trim(), '错答被接受');
           press('teacher');
           press('demo');
-          assert(phase === 'demo' && verify(t, values), '演示失败');
+          assert(phase === 'demo' && verify(t, values) && prior === completed, '演示失败');
           fit();
           press('retry');
           for (const [i, c] of t.controls.entries()) {
             if (c.type === 'step') {
-              const range = document.querySelector('[data-range="' + i + '"]');
-              if (range) {
-                range.value = c.goal;
-                range.dispatchEvent(new Event('input', { bubbles: true }));
-              } else
-                for (let k = 0; k < Math.abs(c.start - c.goal) / c.step; k++)
-                  press('step/' + i + '/' + Math.sign(c.goal - c.start));
+              for (let k = 0; k < Math.abs(c.start - c.goal) / c.step; k++)
+                press('step/' + i + '/' + Math.sign(c.goal - c.start));
             } else if (c.type === 'action') {
-              const sequence = playing.id === 'D03' ? [0, 0, 0, 1] : [1, 1];
+              const sequence =
+                playing.id === 'D03'
+                  ? [...Array(c.goal[0] - c.start[0]).fill(0), ...Array(c.goal[1] - c.start[1]).fill(1)]
+                  : [1, 1];
               sequence.forEach((j) => press('pick/' + i + '/' + j));
               if (playing.id === 'D06') assert(values[i].length === 20, '抽取记录');
             } else {
@@ -125,13 +179,20 @@ async function check() {
           }
           fit();
           press('check');
-          assert(phase === 'solved', '无法通过 ' + JSON.stringify(values));
+          assert(
+            phase === 'solved' &&
+              passed(r) &&
+              $('#questions .current.done') &&
+              hasStar(playing.id) === (r === total - 1),
+            '无法通过 ' + JSON.stringify(values),
+          );
           press('next');
         }
         assert(document.querySelector('dialog[open]') && hasStar(playing.id), '未获星星');
         return total;
       });
     }
+    assert.equal(questions, 608);
     await p.reload();
     assert.equal(await p.evaluate(() => count()), 50);
     assert.equal(await p.evaluate(() => favorite('D06')), true);
@@ -140,8 +201,8 @@ async function check() {
       '断网环境，' +
         ids.length +
         ' 款游戏，' +
-        rounds +
-        ' 关。错答、提示、讲解、重试、独立操作、通关、持久化均通过。',
+        questions +
+        ' 题。错答、提示、讲解、重试、独立操作、通关、持久化均通过。',
     );
   } finally {
     await browser.close();

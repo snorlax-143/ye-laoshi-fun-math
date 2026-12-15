@@ -29,7 +29,7 @@ const labelMap = {
   D05: '统计图的选择',
 };
 const topic = (c) => labelMap[c.id] || c.topic;
-let progress = { fav: [], stars: {}, sound: true };
+let progress = { fav: [], stars: {}, sheets: {}, sound: true };
 const key = 'ye-islands-1';
 try {
   Object.assign(progress, JSON.parse(localStorage.getItem(key) || '{}'));
@@ -84,10 +84,26 @@ let page,
   values,
   phase,
   feedback,
-  records,
-  demoSet;
-const current = () => lessons[playing.id].tasks[roundIndex];
-const steps = () => lessons[playing.id].tasks.length;
+  records;
+let question, completed;
+const rounds = () => lessons[playing.id].rounds;
+const steps = () => rounds().length;
+const size = () => rounds()[0].length;
+const total = () => steps() * size();
+const keyOf = (r = roundIndex, q = question) => r * size() + q;
+const current = () => rounds()[roundIndex][question];
+const passed = (n) => !!(completed & (1 << n));
+function pending(after = -1) {
+  for (let offset = 1; offset <= total(); offset++) {
+    const n = (after + offset) % total();
+    if (!passed(n)) return n;
+  }
+  return -1;
+}
+function nextIndex() {
+  if (phase === 'demo') return keyOf() + 1 < total() ? keyOf() + 1 : -1;
+  return pending(keyOf());
+}
 const known = (id) => (hasStar(id) ? icon('star', 18, '#ffd04d') : '');
 function header() {
   $('#top').innerHTML = `<div class="topIn">
@@ -128,12 +144,12 @@ function filterGames() {
   );
   $('#list').innerHTML = list.length
     ? list.map(card).join('')
-    : `<div class="empty">${icon(page === 'fav' ? 'heart' : 'search', 36)}<h2>${page === 'fav' && !progress.fav.length ? '点游戏卡片上的爱心，就能在这里找到它。' : '没有找到匹配的游戏'}</h2>${button('clear', page === 'fav' ? '回游戏大厅' : '清除筛选', 'primary')}</div>`;
+    : `<div class="empty">${icon(page === 'fav' ? 'heart' : 'search', 36)}<h2>${page === 'fav' && !progress.fav.length ? '点爱心收藏游戏' : '没有找到匹配的游戏'}</h2>${button('clear', page === 'fav' ? '回游戏大厅' : '清除筛选', 'primary')}</div>`;
 }
 function library() {
   main.innerHTML =
     (page === 'home'
-      ? `<section class="hero">${heroArt()}<div class="welcome"><h1>数学探险岛</h1><p>50 个趣味小游戏，玩懂小学数学</p>
+      ? `<section class="hero">${heroArt()}<div class="welcome"><h1>数学探险岛</h1><p>50 款游戏 · 608 道练习</p>
     ${button('start', icon('play', 21) + '开始探险', 'start')}</div></section>`
       : `<section class="pageTitle">${icon('heart', 32, '#fe8b80')}<h1>我的收藏</h1><span>${progress.fav.length} 个游戏</span></section>`) +
     `<section class="filters"><div class="pills">${grades.map((name, i) => button('grade/' + i, name, filter.grade === i ? 'selected' : '', '', 'aria-pressed="' + (filter.grade === i) + '"')).join('')}</div>
@@ -163,7 +179,7 @@ function mapItem(c) {
   );
 }
 function knowledge() {
-  main.innerHTML = `<section class="pageTitle">${icon('map', 33)}<h1>知识地图</h1><span>按学段选一个知识点，查看先学什么、还能学什么。</span></section>
+  main.innerHTML = `<section class="pageTitle">${icon('map', 33)}<h1>知识地图</h1><span>点击查看关联知识</span></section>
    <div class="mapgrid">${areas
      .map(
        (a, i) => `<section style="--tint:${[mint, blue, plum, coral][i]}"><h2>${a}</h2>
@@ -192,7 +208,7 @@ function info(c, teacher = false) {
     ${teacher ? '<h3>课后说一说</h3><p>' + c.evidence + '。</p><h3>配套教具</h3><p>' + c.kit + '</p>' : ''}
     ${c.pre.length ? '<h3>先学这些</h3><div class="jumpList">' + c.pre.map((x) => jump(byId(x))).join('') + '</div>' : ''}
     ${next.length ? '<h3>接着可以学</h3><div class="jumpList">' + next.map(jump).join('') + '</div>' : ''}
-    ${teacher ? '<p class="info">演示会展示本关的正确操作和讲解。自己重试通过，才能赢得星星。</p>' + button('demo', icon('play') + '演示本关', 'primary') : '<a class="primary" href="#' + c.id + '">进入游戏 ' + icon('go') + '</a>'}`,
+    ${teacher ? '<p class="info">独立完成全部题目可获得星星。</p>' + button('demo', icon('play') + '演示本题', 'primary') : '<a class="primary" href="#' + c.id + '">进入游戏 ' + icon('go') + '</a>'}`,
   );
 }
 function initial(t) {
@@ -203,7 +219,7 @@ let frames = [],
 function replay() {
   if (replaying) return;
   if (frames.length < 2) {
-    toast('动手操作后，就可以回放这一步了');
+    toast('请先操作');
     return;
   }
   const board = $('#board'),
@@ -230,29 +246,74 @@ function replay() {
   };
   tick();
 }
-function startRound(i, restore = false) {
+
+function record() {
+  if (!replaying) records[keyOf()] = { values, phase, frames, feedback };
+}
+function goTo(n, practice = false) {
+  if (n < 0 || n >= total() || replaying) return;
+  record();
+  startRound(Math.floor(n / size()), n % size(), practice && records[n]?.phase === 'demo');
+}
+function jumpRound(i) {
+  const set = rounds()[i];
+  if (!set) return;
+  const first = set.findIndex((_, q) => !passed(keyOf(i, q)));
+  goTo(keyOf(i, Math.max(first, 0)));
+}
+function startRound(i, q = 0, clear = false) {
   roundIndex = i;
-  phase = 'play';
-  feedback = '';
-  values = restore && records[i] ? structuredClone(records[i]) : initial(current());
-  frames = [structuredClone(values)];
+  question = q;
+  if (clear) delete records[keyOf()];
+  const rec = records[keyOf()];
+  phase = rec?.phase ?? 'play';
+  feedback = rec?.feedback ?? '';
+  values = rec?.values ?? initial(current());
+  frames = rec?.frames ?? [structuredClone(values)];
   replaying = false;
   const t = current();
   main.innerHTML = `<section class="game">
-    <div class="gameHead">${button('leave', icon('back') + '返回', 'quiet')}<span class="sep"></span>
-      <div class="gameName"><h1>${playing.title}</h1><p>${grades[playing.grade]} · ${topic(playing)}</p></div>
-      <div class="gameTools">${heart(playing.id, 'inside')}${button('teacher', icon('book') + '教学卡', 'quiet')}</div>
+   <div class="gameHead">${tool('leave', 'back', '返回游戏大厅')}
+   <div class="gameName"><h1>${playing.title}</h1></div>
+   <div class="gameTools">${heart(playing.id, 'inside')}${tool('teacher', 'book', '教学卡')}</div></div>
+   <div class="gameShell">
+   <section class="stage">
+    <div class="level">
+     <span>${icon('flag', 16)} 第 ${i + 1}/${steps()} 关</span><strong>${t.name}</strong>
+     <div class="levelNav">${button('prev', icon('left'), 'tool', '上一关', i ? '' : 'disabled')}${button('advance', icon('right'), 'tool', '下一关', i + 1 < steps() ? '' : 'disabled')}</div>
     </div>
-    <div class="gameShell"><section class="stage">
-      <div class="level"><span>第 ${i + 1} / ${steps()} 关</span><strong>${t.name}</strong><div class="segments">${rep(steps(), (j) => '<i class="' + (j < i ? 'passed' : j === i ? 'now' : '') + '"></i>')}</div></div>
-      <h2>${t.prompt}</h2><div class="frame" style="--tint:${palettes[themeNum(playing.id)][1]}">${stageLandscape()}<div id="board"></div></div>
-      <div class="stageFoot">${button('prev', icon('back', 17) + '上一关', 'textBtn', '', i ? '' : 'disabled')}${button('retry', icon('reset', 18) + '重新试试', 'textBtn')}${button('replay', icon('play', 16) + '回放操作', 'textBtn')}</div>
-    </section><aside class="workbench"><div id="guide"></div><div id="controls"></div>
-      <section id="feedback" role="status" aria-live="polite"></section><div id="actions"></div></aside></div>
-    <div class="goal">${icon('compass', 21)}<b>动手做</b><span>配套教具 · ${playing.kit}</span>${playing.pre.length ? button('teacher', '查看相关知识' + icon('right', 16), 'related') : ''}</div>
-    </section>`;
+    <h2>${t.prompt}</h2>
+    <div class="frame">${stageLandscape()}<div id="board"></div></div>
+    <div class="stageFoot"><div id="questions" role="group" aria-label="本关练习"></div>
+    <div class="playTools">${tool('retry', 'reset', '重做本题')}${tool('replay', 'replay', '回放操作')}</div></div>
+   </section>
+   <aside class="workbench">
+    <div id="controls"></div>
+    <section id="feedback" role="status" aria-live="polite"></section>
+    <div id="actions"></div>
+   </aside></div>
+   </section>`;
   draw();
   update();
+}
+function questionBar() {
+  $('#questions').innerHTML =
+    `<span>题</span>` +
+    rounds()
+      [roundIndex].map((_, q) => {
+        const n = keyOf(roundIndex, q),
+          done = passed(n),
+          active = q === question;
+        const label = `第 ${q + 1} 题${done ? '，已完成' : ''}`;
+        return button(
+          'question/' + q,
+          q + 1 + (done ? icon('tick', 14) : ''),
+          'qbtn' + (done ? ' done' : '') + (active ? ' current' : ''),
+          label,
+          'aria-pressed="' + active + '"',
+        );
+      })
+      .join('');
 }
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function draw(from = null) {
@@ -263,7 +324,7 @@ function draw(from = null) {
     .querySelectorAll('[data-move]')
     .forEach((n) => oldPositions.set(n.dataset.move, n.getAttribute('transform')));
   const focus = document.activeElement?.closest('[data-touch]');
-  const drag = phase === 'play' && dragTools[playing.id]?.[roundIndex];
+  const drag = phase === 'play' && interaction();
   const html =
     current().draw(values, phase !== 'play', from) + (drag ? drag.zones.map((z) => z.shape).join('') : '');
   if (from && board.lastScene === html) return;
@@ -278,6 +339,12 @@ function draw(from = null) {
     });
   }
   board.innerHTML = `<svg viewBox="0 0 720 332" role="group" aria-label="${current().name}操作区">${html}</svg>`;
+  if (phase !== 'play')
+    board.querySelectorAll('[data-touch]').forEach((el) => {
+      el.removeAttribute('tabindex');
+      el.removeAttribute('role');
+      el.classList.remove('hit');
+    });
   if (!reduced()) {
     animateScene(previous, board, from);
     board.querySelectorAll('[data-move]').forEach((n) => {
@@ -292,80 +359,66 @@ function draw(from = null) {
       }
     });
   }
-  if (focus)
+  if (focus && phase === 'play')
     board
       .querySelector('[data-touch="' + focus.dataset.touch + '"][data-value="' + focus.dataset.value + '"]')
       ?.focus({ preventScroll: true });
 }
+
 function control(c, i) {
   const v = values[i];
-  if (c.type === 'touch') return `<p class="touchLabel">${icon('compass')}${c.label}</p>`;
+  if (c.type === 'touch') return `<div class="touchLabel">${icon('tap', 24)}${c.label}</div>`;
   if (c.type === 'step')
-    return `<div class="control"><b>${c.label}</b>
-    <div class="stepper">${button('step/' + i + '/-1', icon('minus'), '', '减少' + c.label, v <= c.min ? 'disabled' : '')}<output>${v}${c.unit}</output>${button('step/' + i + '/1', icon('plus'), '', '增加' + c.label, v >= c.max ? 'disabled' : '')}</div>
-    ${c.max - c.min >= 8 * c.step ? `<input type="range" aria-label="${c.label}" data-range="${i}" min="${c.min}" max="${c.max}" step="${c.step}" value="${v}">` : ''}</div>`;
-  return `<div class="control"><b>${c.label}</b><div class="options">
+    return `<div class="control"><b>${c.label}</b><div role="group" aria-label="${c.label}" class="stepper">
+ ${button('step/' + i + '/-1', icon('minus', 24), '', '减少' + c.label, v <= c.min ? 'disabled' : '')}
+ <output aria-label="${c.label}">${v}${c.unit}</output>
+ ${button('step/' + i + '/1', icon('plus', 24), '', '增加' + c.label, v >= c.max ? 'disabled' : '')}</div></div>`;
+  return `<div class="control">${c.label ? '<b>' + c.label + '</b>' : ''}<div class="options">
   ${c.items
     .map((item, j) => {
       const on = c.type === 'multi' ? (v >> j) & 1 : c.type === 'pick' && v === j;
+      const face = c.symbols?.[j];
       return button(
         'pick/' + i + '/' + j,
-        item,
-        on ? 'on' : '',
-        '',
+        face ? icon(face, 27) : item,
+        (on ? 'on ' : '') + (face ? 'pictogram' : ''),
+        face ? item : '',
         c.type === 'action' ? '' : 'aria-pressed="' + !!on + '"',
       );
     })
     .join('')}</div></div>`;
 }
-function update(keepRange = false) {
+function update() {
   const t = current(),
     solved = phase !== 'play',
     active = document.activeElement?.dataset.do;
-  if (!keepRange) {
-    const drag = dragTools[playing.id]?.[roundIndex];
-    $('#controls').innerHTML = solved
-      ? ''
-      : (drag ? '<p class="dragTip">' + icon('compass', 17) + drag.text + '</p>' : '') +
-        t.controls.map(control).join('');
-  } else {
-    document.querySelectorAll('[data-range]').forEach((el) => {
-      const i = Number(el.dataset.range),
-        v = values[i],
-        c = t.controls[i],
-        box = el.previousElementSibling;
-      box.querySelector('output').textContent = v + c.unit;
-      box.firstElementChild.disabled = v <= c.min;
-      box.lastElementChild.disabled = v >= c.max;
-    });
-  }
-  $('#guide').innerHTML = guide(solved);
-  const title = solved
-    ? phase === 'demo'
-      ? '看懂这一步'
-      : '做到了！'
-    : feedback === 'miss'
-      ? '再观察一下'
-      : feedback
-        ? '小提示'
-        : '想一想';
-  let msg = solved ? t.why : feedback ? t.hint : t.question || '先试着操作，观察画面中哪些量变了。';
+  questionBar();
+  $('#controls').innerHTML = solved ? '' : t.controls.map(control).join('');
+  let msg = solved ? t.why : feedback ? (feedback === 'miss' && t.error) || t.hint : '';
   if (typeof msg === 'function') msg = msg(values);
-  if (feedback === 'miss') msg = diagnosis(playing.id, roundIndex, values) || msg;
-  if (phase === 'demo' && playing.id === 'D06' && roundIndex === 1) msg = '这是一组示例记录。' + msg;
-  $('#feedback').className = solved ? 'yes' : feedback === 'miss' ? 'miss' : feedback ? 'hint' : 'rest';
-  $('#feedback').innerHTML =
-    !solved && !feedback ? '' : `<b>${icon(solved ? 'tick' : 'hint', 19)}${title}</b><div>${msg}</div>`;
+  if (phase === 'demo' && playing.id === 'D06' && roundIndex === 1) msg = '示例 · ' + msg;
+  $('#feedback').className = solved ? 'yes' : feedback || 'rest';
+  $('#feedback').innerHTML = msg
+    ? `<div class="explain">${icon(phase === 'demo' ? 'book' : solved ? 'tick' : feedback === 'miss' ? 'miss' : 'hint', 22)}<span>${msg}</span></div>`
+    : '';
+  const next = nextIndex(),
+    finishNow = next === -1,
+    changeRound = !finishNow && Math.floor(next / size()) !== roundIndex;
+  const missed = finishNow && pending() !== -1;
+  const label = missed ? '看进度' : finishNow ? '完成' : changeRound ? '下一关' : '下一题';
   $('#actions').innerHTML = solved
-    ? (phase === 'demo' ? button('retry', '自己试试', 'secondary') : '') +
-      button('next', (roundIndex === steps() - 1 ? '完成游戏' : '下一关') + icon('go'), 'primary')
-    : button('hint', icon('hint') + '提示', 'secondary') + button('check', icon('tick') + '检查一下', 'primary');
-  if (active) main.querySelector('[data-do="' + active + '"]')?.focus({ preventScroll: true });
+    ? (phase === 'demo' ? button('retry', icon('reset') + '自己试', 'secondary') : '') +
+      button('next', label + icon(missed ? 'flag' : finishNow ? 'award' : changeRound ? 'next' : 'go'), 'primary')
+    : button('hint', icon('hint', 23), 'secondary', '提示') +
+      button('check', icon('tick', 23) + '检查', 'primary');
+  if (active)
+    main
+      .querySelector('[data-do="' + (solved && active === 'check' ? 'next' : active) + '"]')
+      ?.focus({ preventScroll: true });
 }
-function change(i, v, absolute = false, range = false) {
-  if (phase !== 'play') return;
-  const t = current(),
-    c = t.controls[i],
+function change(i, v, absolute = false) {
+  if (phase !== 'play' || replaying) return;
+  const c = current().controls[i],
     before = structuredClone(values);
   if (c.type === 'multi' || c.toggle) values[i] ^= 1 << v;
   else if (c.type === 'action') values[i] = c.change(values[i], v);
@@ -373,11 +426,10 @@ function change(i, v, absolute = false, range = false) {
   else values[i] = v;
   frames.push(structuredClone(values));
   if (frames.length > 240) frames.splice(1, 1);
-  records[roundIndex] = structuredClone(values);
   feedback = '';
   draw(before);
-  update(range);
-  if (!range) chime([430 + i * 70 + (typeof values[i] === 'number' ? (values[i] % 8) * 32 : 0)], 0.026);
+  update();
+  chime([430 + i * 70 + (typeof values[i] === 'number' ? (values[i] % 8) * 32 : 0)], 0.026);
 }
 function verify(t, v) {
   return t.check ? t.check(v) : t.controls.every((c, i) => v[i] === c.goal);
@@ -387,8 +439,13 @@ function check() {
   if (verify(current(), values)) {
     phase = 'solved';
     feedback = '';
-    demoSet.delete(roundIndex);
-    records[roundIndex] = structuredClone(values);
+    completed |= 1 << keyOf();
+    progress.sheets[playing.id] = completed;
+    if (pending() === -1) {
+      progress.stars[playing.id] = 1;
+      header();
+    }
+    save();
     chime([523, 659, 784]);
     draw();
     update();
@@ -427,30 +484,30 @@ function celebrate() {
     ).onfinish = () => flake.remove();
   });
 }
+
 function finish() {
-  if (!demoSet.size) {
-    progress.stars[playing.id] = 1;
-    save();
-    header();
-    chime([523, 659, 784, 1046]);
-  }
+  const missed = pending() !== -1;
   const c = playing,
     next =
       followers(c.id).find((x) => !hasStar(x.id)) ||
       games.find((x) => !hasStar(x.id) && x.id !== c.id) ||
-      games[(games.indexOf(c) + 1) % 50];
+      games[(games.indexOf(c) + 1) % games.length];
+  if (!missed) chime([523, 659, 784, 1046]);
   pop(
-    demoSet.size ? '演示结束' : '赢得探险星星！',
-    `<div class="win">${demoSet.size ? icon('book', 48) : '<svg width="96" height="102" viewBox="0 0 96 102">' + star(48, 46, 41) + '</svg>'}<h2>${c.title}</h2>
-     <p>${demoSet.size ? '还有 ' + demoSet.size + ' 关使用了演示，独立完成后可以获得星星。' : lessons[c.id].goal}</p></div>
-     ${demoSet.size ? button('independent', '从演示关开始练习', 'primary') : `<a href="#${next.id}" class="primary">接着玩 · ${next.title} ${icon('go')}</a>`}
-     <div class="pair">${button('again', '再玩一次', 'secondary')}${button('leave', '返回合集', 'secondary')}</div>`,
+    missed ? '还有 ' + (total() - bits(completed)) + ' 题' : '获得星星！',
+    `<div class="win">${missed ? icon('pencil', 46) : '<svg width="96" height="102" viewBox="0 0 96 102">' + star(48, 46, 41) + '</svg>'}
+  <h2>${c.title}　${bits(completed)} / ${total()}</h2></div>
+  ${missed ? button('independent', '继续练习' + icon('go'), 'primary') : `<a href="#${next.id}" class="primary">${next.title} ${icon('go')}</a>`}
+  <div class="pair">${missed ? '' : button('again', icon('reset') + '再玩一次', 'secondary')}${button('leave', icon('back') + '大厅', 'secondary')}</div>`,
   );
 }
-function resetLesson() {
+function resetLesson(again = false) {
   records = [];
-  demoSet = new Set();
-  startRound(0);
+  completed = again ? 0 : progress.sheets[playing.id] || 0;
+  const n = pending();
+  if (n === -1) completed = 0;
+  const first = Math.max(0, n);
+  startRound(Math.floor(first / size()), first % size());
 }
 let returnPage = 'home',
   scrollPos = 0;
@@ -532,7 +589,7 @@ document.addEventListener('click', (e) => {
     case 'progress':
       pop(
         '我的探险星星',
-        `<p>完成一款游戏的所有关卡，就能收集一颗星。已点亮 ${count()} / 50 颗。</p>${[1, 2, 3]
+        `<p>每款游戏一颗星，已点亮 ${count()} / 50 颗。</p>${[1, 2, 3]
           .map(
             (n) =>
               '<h3>' +
@@ -567,7 +624,6 @@ document.addEventListener('click', (e) => {
       break;
     case 'demo': {
       dialog.close();
-      demoSet.add(roundIndex);
       phase = 'demo';
       const before = values;
       values = current().controls.map((c) => structuredClone(c.goal));
@@ -577,27 +633,36 @@ document.addEventListener('click', (e) => {
       showResult();
       break;
     }
+
+    case 'question':
+      if (+a !== question) goTo(keyOf(roundIndex, +a));
+      break;
     case 'prev':
-      if (roundIndex > 0) startRound(roundIndex - 1, true);
+      jumpRound(roundIndex - 1);
       break;
-    case 'next':
+    case 'advance':
+      jumpRound(roundIndex + 1);
+      break;
+    case 'next': {
       if (phase === 'play') break;
-      if (roundIndex < steps() - 1) {
-        startRound(roundIndex + 1);
+      const n = nextIndex();
+      if (n === -1) finish();
+      else {
+        goTo(n, phase === 'solved');
         window.scrollTo(0, 0);
-      } else finish();
+      }
       break;
+    }
     case 'retry':
-      startRound(roundIndex);
-      records[roundIndex] = null;
+      startRound(roundIndex, question, true);
       break;
     case 'again':
       dialog.close();
-      resetLesson();
+      resetLesson(true);
       break;
     case 'independent':
       dialog.close();
-      startRound(Math.min(...demoSet));
+      goTo(pending(), true);
       break;
     case 'replay':
       replay();
@@ -614,9 +679,6 @@ document.addEventListener('keydown', (e) => {
     e.target.closest('[data-touch]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }
 });
-document.addEventListener('input', (e) => {
-  if (e.target.matches('[data-range]')) change(+e.target.dataset.range, +e.target.value, true, true);
-});
 document.addEventListener('fullscreenchange', header);
 window.addEventListener('hashchange', route);
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -632,16 +694,6 @@ function stageLandscape() {
     ${pine(27, 335, 1.4) + pine(58, 333, 0.85) + pine(710, 329, 1.7) + pine(679, 336, 1)}
     ${path('M0 343Q72 317 158 355Q277 374 427 350Q616 315 740 351V382H0Z', '#a3d159')}
     ${el(370, 181, 455, 322, 'url(#studio)')}</svg>`;
-}
-function guide(solved) {
-  const text = solved
-    ? phase === 'demo'
-      ? '这是示例，换你来试试。'
-      : roundIndex === steps() - 1
-        ? '最后一关也完成了！'
-        : '看懂原因，再去下一关。'
-    : lessons[playing.id].goal;
-  return `<div class="buddy"><svg viewBox="-55 -94 110 150" width="61" height="82" aria-hidden="true">${dot(0, 0, 53, '#c2eceb') + rabbit() + path('M-28 32Q0 42 30 30L26 44Q2 53-25 45Z', rose)}</svg><span>${text}</span></div>`;
 }
 function animateScene(previous, board, from) {
   const svg = board.firstElementChild;
@@ -710,19 +762,20 @@ function animateScene(previous, board, from) {
   }
   if (id === 'N03' && roundIndex === 1 && from[0] === 0 && values[0] === 1) {
     for (let j = 0; j < 10; j++) {
-      const stick = previous.querySelector('[data-move="rod' + j + '"]').cloneNode(true);
+      const stick = previous.querySelector('[data-move="rod' + j + '"]')?.cloneNode(true);
+      if (!stick) continue;
       svg.append(stick);
       stick.animate(
         [
           { transform: 'translate(' + (383 + 30 * j) + 'px,107px)' },
-          { transform: 'translate(' + (250 + j * 4) + 'px,135px)', opacity: 1, offset: 0.86 },
-          { transform: 'translate(' + (250 + j * 4) + 'px,135px)', opacity: 0 },
+          { transform: 'translate(' + (54 + current().tens * 58 + j * 4) + 'px,135px)', opacity: 1, offset: 0.86 },
+          { transform: 'translate(' + (54 + current().tens * 58 + j * 4) + 'px,135px)', opacity: 0 },
         ],
         { duration: 650, delay: j * 24, fill: 'both', easing: 'ease-in-out' },
       ).onfinish = () => stick.remove();
     }
     svg
-      .querySelector('[data-move="bundle3"]')
+      .querySelector('[data-move="bundle' + current().tens + '"]')
       .animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 640, fill: 'both' });
   }
   if (id === 'D06' && roundIndex === 1 && from[0].length < values[0].length) {
@@ -742,129 +795,9 @@ function animateScene(previous, board, from) {
 }
 
 // 拖动、点按、键盘和按钮共用同一份状态。
-function zone(i, x, y, w, h, read, mode = 'ew') {
-  return {
-    i,
-    read,
-    shape: rect(
-      x,
-      y,
-      w,
-      h,
-      'transparent',
-      0,
-      `data-drag="${i}" style="touch-action:none;cursor:${mode === 'grab' ? 'grab' : mode === 'tap' ? 'pointer' : mode + '-resize'}" aria-hidden="true"`,
-    ),
-  };
+function interaction() {
+  return current().zones ? current() : null;
 }
-const band = (n, y, i = 0) => zone(i, 91, y - 9, 618, 67, (x) => Math.round(((x - 118) * n) / 560));
-
-const paintRows = (x, y, cols, rows, w, h) => ({
-  text: '在方格上点选或拖动涂色',
-  zones: [
-    zone(
-      0,
-      x - 6,
-      y - 9,
-      w + 12,
-      h + 18,
-      (u, v) =>
-        clamp(Math.floor(((u - x) * cols) / w) + 1, 1, cols) +
-        cols * clamp(Math.floor(((v - y) * rows) / h), 0, rows - 1),
-    ),
-  ],
-});
-function clockDial(offset = 0) {
-  return {
-    text: '沿钟面拖动，或点钟面上的数字',
-    zones: [
-      zone(
-        0,
-        132,
-        20,
-        274,
-        274,
-        (x, y, old) => {
-          let min = ((Math.atan2(x - 269, 157 - y) * 30) / Math.PI + 120 - offset) % 60;
-          if (min < 2.5 && old > 45) min = 60;
-          return min;
-        },
-        'grab',
-      ),
-    ],
-  };
-}
-const tenGrid = paintRows(337, 37, 10, 10, 260, 260);
-const dragTools = {
-  N03: {
-    1: { text: '点散棒捆好，点整捆拆开', zones: [zone(0, 30, 58, 660, 201, (x) => (x > 347 ? 1 : 0), 'grab')] },
-  },
-  N09: { 1: { text: '左右拖动分界线', zones: [zone(0, 54, 62, 612, 193, (x) => (x - 66) / 24.5)] } },
-  N10: {
-    0: { text: '在上方纸带点选或拖动', zones: [zone(0, 60, 70, 597, 76, (x) => (x - 72) / 57.6)] },
-    1: { text: '拖动绿色纸带的终点', zones: [band(10, 174)] },
-  },
-  N11: {
-    0: { text: '直接在蓝色轨道上涂色', zones: [band(7, 205)] },
-    1: { text: '直接在下方纸带上涂色', zones: [band(8, 176)] },
-  },
-  N15: { 0: { text: '拖动绿色纸带的终点', zones: [band(4, 169)] } },
-  N16: {
-    1: {
-      text: '拖动黄条，再涂满同样长的绿条',
-      zones: [zone(0, 98, 65, 602, 80, (x) => ((x - 118) * 6) / 560 - 1), band(6, 179, 1)],
-    },
-    2: {
-      text: '上面从右往左剪，下面从左往右涂',
-      zones: [zone(0, 98, 70, 602, 80, (x) => 9 - ((x - 118) * 12) / 560), band(12, 183, 1)],
-    },
-  },
-  N17: {
-    0: { text: '拖动蓝框右侧', zones: [zone(0, 221, 61, 278, 207, (x) => Math.ceil((x - 222) / 69))] },
-    1: { text: '在蓝框里上下拖动', zones: [zone(0, 221, 61, 207, 207, (x, y) => Math.ceil((y - 61) / 69), 'ns')] },
-    2: { text: '在下方纸带上涂色', zones: [band(8, 177)] },
-  },
-  N18: {
-    0: { text: '在下方纸带上涂色', zones: [band(12, 171)] },
-    1: { text: '在格子上点选整包', zones: [zone(0, 96, 70, 530, 69, (x) => Math.ceil((x - 96) / 132))] },
-  },
-  G02: { 2: { text: '左右拖动铅笔', zones: [zone(0, 52, 91, 616, 80, (x) => (x - 72) / 48 - 3)] } },
-  G03: {
-    0: {
-      text: '拖动橙色边或点量角器',
-      zones: [zone(0, 107, 25, 508, 231, (x, y) => (Math.atan2(256 - y, x - 360) * 180) / Math.PI, 'grab')],
-    },
-  },
-  G04: {
-    1: {
-      text: '直接点花坛，或向下拖动铺草',
-      zones: [zone(0, 148, 69, 274, 186, (x, y) => Math.ceil((y - 70) / 45), 'ns')],
-    },
-    3: paintRows(252, 56, 10, 10, 220, 220),
-  },
-  G06: { 0: { text: '把左边的三角形拖到右边', zones: [zone(0, 165, 92, 353, 128, (x) => (x > 341 ? 1 : 0))] } },
-  G07: { 0: { text: '沿着水平线拖动圆', zones: [zone(0, 44, 84, 600, 163, (x) => (x - 122) / (35 * Math.PI))] } },
-  G08: {
-    2: {
-      text: '在积木上向上拖动加层',
-      zones: [zone(0, 260, 55, 204, 216, (x, y) => Math.ceil((264 - y) / 44), 'ns')],
-    },
-  },
-  G09: {
-    1: {
-      text: '点圆锥形杯添水，点圆柱倒回',
-      zones: [zone(0, 99, 51, 504, 214, (x, y, old) => (x < 355 ? old + 1 : old - 1), 'tap')],
-    },
-  },
-  D02: { 1: { text: '拖动蓝色直条的顶端', zones: [zone(0, 305, 40, 120, 208, (x, y) => (244 - y) / 37, 'ns')] } },
-  D04: { 0: tenGrid, 1: tenGrid, 3: tenGrid },
-  P03: { 0: clockDial(), 1: clockDial(), 2: clockDial(45) },
-  P08: { 2: { text: '上下拖动电梯', zones: [zone(0, 185, 28, 485, 275, (x, y) => ((155 - y) * 3) / 55, 'ns')] } },
-  P09: {
-    1: { text: '左右拖动房子', zones: [zone(0, 88, 96, 406, 158, (x) => (x - 94) / 48)] },
-    2: { text: '左右拖动房子', zones: [zone(0, 88, 96, 406, 158, (x) => (x - 94) / 48)] },
-  },
-};
 let pointerDrag = null;
 function positionOnBoard(e) {
   return new DOMPoint(e.clientX, e.clientY).matrixTransform($('#board>svg').getScreenCTM().inverse());
@@ -884,7 +817,7 @@ document.addEventListener('pointerdown', (e) => {
   if (!target || !e.isPrimary || e.button !== 0 || phase !== 'play' || replaying) return;
   const board = $('#board'),
     i = +target.dataset.drag;
-  const z = dragTools[playing.id][roundIndex].zones.find((z) => z.i === i);
+  const z = interaction().zones.find((z) => z.i === i);
   const { x, y } = positionOnBoard(e);
   let offset = 0;
   if ((playing.id === 'N16' && roundIndex === 1 && i === 0) || (playing.id === 'G02' && roundIndex === 2)) {
@@ -894,7 +827,7 @@ document.addEventListener('pointerdown', (e) => {
   pointerDrag = { zone: z, pointer: e.pointerId, board, offset };
   board.setPointerCapture(e.pointerId);
   movePiece(e);
-  if (playing.id === 'G09') pointerDrag = null;
+  if (z.mode === 'tap') pointerDrag = null;
 });
 document.addEventListener('pointermove', movePiece);
 for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
@@ -902,86 +835,3 @@ for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
     if (pointerDrag?.pointer === e.pointerId) pointerDrag = null;
   });
 route();
-
-// 针对常见错误说出图中还没对齐的地方，保留学生当前的操作。
-function diagnosis(id, index, [a, b]) {
-  const t = lessons[id].tasks[index];
-  const c = t.controls[0];
-  if (c.toggle && a !== c.goal) {
-    const extra = bits(a & ~c.goal),
-      missing = bits(c.goal & ~a);
-    if (extra) return '选中的物品里，有 ' + extra + ' 件不符合条件。再看一眼这次的分类标准。';
-    if (id === 'G04') return '还有 ' + missing + ' 条边没装围栏。沿着花坛走一圈，看看哪里有缺口。';
-    if (id === 'G08')
-      return '你选了 ' + bits(a) + ' 个面。还有 ' + missing + ' 个面符合要求，再数一数每个面的方格。';
-    if (id === 'N01') return '已经点亮 ' + bits(a) + ' 盏。还有 ' + missing + ' 盏灰色的灯。';
-    return '还有 ' + missing + ' 件符合条件。' + t.hint;
-  }
-  if (id === 'N01' && a && index > 0)
-    return (
-      '你选的灯在左起第 ' + a + ' 盏。' + (index === 1 ? '先数数左边有没有 6 盏。' : '注意这次从右边开始数。')
-    );
-  if (id === 'N03' && index === 0)
-    return a < 15
-      ? '你数了 ' + a + ' 根。第一排有 8 根，第二排有 7 根，把两排都算上。'
-      : '只数个位的散棒。别把左边整捆的小棒也加进来。';
-  if (id === 'N04') {
-    const total = index === 2 ? 18 : 12,
-      delta = total - a * [3, 4, 3][index];
-    return delta > 0
-      ? '还有 ' + delta + ' 个点心没摆上桌。' + t.hint
-      : '现在比订单多了 ' + -delta + ' 个。' + t.hint;
-  }
-  if (id === 'N07' && index === 1 && a === 14) return '14 箱只能装下 84 件。题目要求全部运走，剩下 1 件怎么办？';
-  if (id === 'N08' && index === 2 && a === 0)
-    return '每盒都装好了。现在把两盒里的 12 个蓝糖和 4 个黄糖分别加起来。';
-  if (id === 'N09' && index === 2 && a === 0) return '4 是黄色区域的列数。每列还有 7 格，格数需要再做一步乘法。';
-  if (id === 'N11' && index === 2)
-    return a !== 5
-      ? '看十分位一列，2 个十分之一加 3 个十分之一。'
-      : '十分位对齐了。再看百分位，0 个百分之一加 5 个百分之一。';
-  if (id === 'N13' && c.type === 'multi')
-    return a & ~c.goal
-      ? '看看选中的摆法，最后一行有没有落单的橙红色小球？'
-      : '还有没选中的长方形。检查每行的数量是不是完全一样。';
-  if (id === 'N14' && index < 2) {
-    const f = index ? [4, 6] : [6, 8];
-    const miss = f.filter((n) => a % n);
-    return miss.length
-      ? '第 ' +
-          a +
-          ' 分钟，还没有等到每 ' +
-          miss.join(' 分钟和每 ') +
-          ' 分钟一班的车同时发车。看黄色框里的两行圆点。'
-      : '两个点确实对齐了。再看前面有没有更早的重合点。';
-  }
-  if (id === 'N16' && index === 0 && a >= 0)
-    return [
-      '3 格能分出三分之一，但半条的终点在一格中间。试试 2 的倍数。',
-      '4 格能平分成两份，三分之一的终点却对不齐。试试 3 的倍数。',
-      '5 格既不能平分成两份，也不能平分成三份。找 2 和 3 共同的倍数。',
-    ][a];
-  if (id === 'N16' && index === 1)
-    return a > 3
-      ? '蓝条和黄条之间还空着一格。把黄条往左移。'
-      : a < 3
-        ? '黄条盖住了蓝条。把它往右移到两条正好相接的位置。'
-        : '两条已经接好。让下方绿条从 0 涂到黄条末端。';
-  if (id === 'N16' && index === 2 && a === 2)
-    return '剪下的长度对了。数一数没被红色盖住的蓝格，把下面的绿条调成相同的长度。';
-  if (id === 'N20') return '红色现在有 ' + a + ' 滴，蓝色有 ' + (c.max - a) + ' 滴。' + t.hint;
-  if (id === 'G02' && index === 1 && a === 9) return '9 是终点的读数。铅笔从 2 开始，要把前面的两格去掉。';
-  if (id === 'G04' && index === 2)
-    return '现在用了 20 米围栏，面积是 ' + a * (10 - a) + ' 平方米。试着让两条相邻边的长度更接近。';
-  if (id === 'G06' && index > 0 && a === 2)
-    return '黄色和绿色合起来是 ' + (index === 2 ? 40 : 24) + '。两块一样大，求绿色一块还要做什么？';
-  if (id === 'G08' && index === 1 && a === 63) return '六个面都涂好了。每种颜色原来都有两面，别只加一次。';
-  if (id === 'G10' && a === Number(String(c.goal).split('').reverse().join('')))
-    return '行和列调换了。第一个数决定左右位置，第二个数决定上下位置。';
-  if (id === 'D03' && index === 0)
-    return '现在最多的一列有 ' + Math.max(...a) + ' 枚，最少的有 ' + Math.min(...a) + ' 枚。试着从高处搬到低处。';
-  if (id === 'P03' && index === 2 && a === 25) return '走的时间对了。看右侧的数字时钟，注意已经跨过了 4 时整。';
-  if (id === 'P11' && index === 1 && a === 1)
-    return '小叶投中的球数更多，但也投了更多次。比较投中次数占各自出手次数的比例。';
-  return '';
-}

@@ -1,7 +1,24 @@
 /* 画布使用 720 × 332 的统一坐标。每个任务保留可还原的起始状态。 */
 const lessons = {};
-function lesson(id, goal, ...tasks) {
-  lessons[id] = { goal, tasks };
+// 每组数据生成一套前后呼应的小题，再按关卡分组。
+function lesson(id, goal, examples, make) {
+  const sets = examples.map(make);
+  if (sets.length !== 4 || sets.some((set) => set.length !== sets[0].length)) throw new Error('题组不完整 ' + id);
+  lessons[id] = { goal, rounds: sets[0].map((_, i) => sets.map((set) => set[i])) };
+}
+function gcd(a, b) {
+  return b ? gcd(b, a % b) : a;
+}
+const lcm = (a, b) => (a * b) / gcd(a, b);
+function fraction(n, d) {
+  const g = gcd(n, d);
+  return d === g ? String(n / g) : n / g + '/' + d / g;
+}
+function picks(label, correct, others, index) {
+  const items = [...new Set(others.filter((x) => x !== correct))];
+  const at = index % (items.length + 1);
+  items.splice(at, 0, correct);
+  return O(label, items, at);
 }
 function task(name, prompt, draw, controls, hint, why, extra = {}) {
   return { name, prompt, draw, controls, hint, why, ...extra };
@@ -237,3 +254,59 @@ function arrayBoard(n, cols, { x = 360, y = 154, size = 38, c = 0, show = 0 } = 
     )
   );
 }
+function zone(i, x, y, w, h, read, mode = 'ew') {
+  return {
+    i,
+    read,
+    mode,
+    shape: rect(
+      x,
+      y,
+      w,
+      h,
+      'transparent',
+      0,
+      `data-drag="${i}" style="touch-action:none;cursor:${mode === 'grab' ? 'grab' : mode === 'tap' ? 'pointer' : mode + '-resize'}" aria-hidden="true"`,
+    ),
+  };
+}
+const band = (n, y, i = 0) => zone(i, 91, y - 9, 618, 67, (x) => Math.round(((x - 118) * n) / 560));
+
+const paintRows = (x, y, cols, rows, w, h) => ({
+  zones: [
+    zone(
+      0,
+      x - 6,
+      y - 9,
+      w + 12,
+      h + 18,
+      (u, v) =>
+        clamp(Math.floor(((u - x) * cols) / w) + 1, 1, cols) +
+        cols * clamp(Math.floor(((v - y) * rows) / h), 0, rows - 1),
+    ),
+  ],
+});
+function clockDial(offset = 0) {
+  return {
+    zones: [
+      zone(
+        0,
+        132,
+        20,
+        274,
+        274,
+        (x, y, old) => {
+          let min = ((Math.atan2(x - 269, 157 - y) * 30) / Math.PI + 120 - offset) % 60;
+          if (min < 2.5 && old > 45) min = 60;
+          return min;
+        },
+        'grab',
+      ),
+    ],
+  };
+}
+const tenGrid = paintRows(337, 37, 10, 10, 260, 260);
+
+const pict = (c, symbols) => ({ ...c, symbols });
+const sameBand = (n, y) => ({ zones: [band(n, y)] });
+const sample = (items, offset) => items.slice(offset).concat(items.slice(0, offset));
