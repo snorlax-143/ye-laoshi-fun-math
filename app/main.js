@@ -34,6 +34,7 @@ const key = 'ye-islands-1';
 try {
   Object.assign(progress, JSON.parse(localStorage.getItem(key) || '{}'));
 } catch {}
+progress.voice ??= progress.sound;
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(progress));
@@ -47,6 +48,8 @@ const favorite = (id) => progress.fav.includes(id);
 let audioCtx;
 function chime(notes = [530], volume = 0.04) {
   if (!progress.sound || !window.AudioContext) return;
+  // 讲解开始时弱化提示音，避免盖住开头的数字。
+  if (reading || (page === 'game' && progress.voice)) volume *= 0.35;
   try {
     audioCtx ??= new AudioContext();
     if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -116,7 +119,7 @@ function header() {
       .map(([p, i, t]) => `<a href="#${p}" class="${page === p ? 'active' : ''}">${icon(i, 21)}${t}</a>`)
       .join('')}</nav>
     <div class="utility">${button('progress', `<svg width="23" height="24" viewBox="0 0 26 27">${star(13, 12, 11)}</svg><span>${count()} <small>/ 50</small></span>`, 'points', '我的探险星星')}
-    ${tool('sound', progress.sound ? 'sound' : 'mute', progress.sound ? '关闭音效' : '打开音效')}${document.fullscreenEnabled ? tool('full', document.fullscreenElement ? 'exit' : 'full', document.fullscreenElement ? '退出全屏' : '全屏显示') : ''}</div>
+    ${tool('sound', progress.sound ? 'note' : 'noteOff', progress.sound ? '关闭音效' : '打开音效')}${document.fullscreenEnabled ? tool('full', document.fullscreenElement ? 'exit' : 'full', document.fullscreenElement ? '退出全屏' : '全屏显示') : ''}</div>
     </div>`;
 }
 function heart(id, cls = '') {
@@ -196,6 +199,7 @@ function knowledge() {
      .join('')}</div>`;
 }
 function pop(title, body) {
+  stopReading();
   dialog.innerHTML = `<div class="popHead"><h2>${title}</h2>${tool('close', 'close', '关闭')}</div>${body}`;
   if (!dialog.open) dialog.showModal();
 }
@@ -226,6 +230,7 @@ function replay() {
     last = values;
   const sequence = frames.filter((v, i) => i % Math.ceil(frames.length / 12) === 0 || i === frames.length - 1);
   let j = 0;
+  stopReading();
   replaying = true;
   $('.gameShell').inert = true;
   const tick = () => {
@@ -262,6 +267,7 @@ function jumpRound(i) {
   goTo(keyOf(i, Math.max(first, 0)));
 }
 function startRound(i, q = 0, clear = false) {
+  stopReading();
   roundIndex = i;
   question = q;
   if (clear) delete records[keyOf()];
@@ -275,14 +281,14 @@ function startRound(i, q = 0, clear = false) {
   main.innerHTML = `<section class="game">
    <div class="gameHead">${tool('leave', 'back', '返回游戏大厅')}
    <div class="gameName"><h1>${playing.title}</h1></div>
-   <div class="gameTools">${heart(playing.id, 'inside')}${tool('teacher', 'book', '教学卡')}</div></div>
+   <div class="gameTools">${voiceSwitch()}${heart(playing.id, 'inside')}${tool('teacher', 'book', '教学卡')}</div></div>
    <div class="gameShell">
    <section class="stage">
     <div class="level">
      <span>${icon('flag', 16)} 第 ${i + 1}/${steps()} 关</span><strong>${t.name}</strong>
      <div class="levelNav">${button('prev', icon('left'), 'tool', '上一关', i ? '' : 'disabled')}${button('advance', icon('right'), 'tool', '下一关', i + 1 < steps() ? '' : 'disabled')}</div>
     </div>
-    <h2>${t.prompt}</h2>
+    <div class="questionText"><h2>${t.prompt}</h2>${readButton('prompt')}</div>
     <div class="frame">${stageLandscape()}<div id="board"></div></div>
     <div class="stageFoot"><div id="questions" role="group" aria-label="本关练习"></div>
     <div class="playTools">${tool('retry', 'reset', '重做本题')}${tool('replay', 'replay', '回放操作')}</div></div>
@@ -295,6 +301,7 @@ function startRound(i, q = 0, clear = false) {
    </section>`;
   draw();
   update();
+  readAloud('prompt');
 }
 function questionBar() {
   $('#questions').innerHTML =
@@ -399,7 +406,7 @@ function update() {
   if (phase === 'demo' && playing.id === 'D06' && roundIndex === 1) msg = '示例 · ' + msg;
   $('#feedback').className = solved ? 'yes' : feedback || 'rest';
   $('#feedback').innerHTML = msg
-    ? `<div class="explain">${icon(phase === 'demo' ? 'book' : solved ? 'tick' : feedback === 'miss' ? 'miss' : 'hint', 22)}<span>${msg}</span></div>`
+    ? `<div class="explain">${icon(phase === 'demo' ? 'book' : solved ? 'tick' : feedback === 'miss' ? 'miss' : 'hint', 22)}<span>${msg}</span>${readButton('feedback')}</div>`
     : '';
   const next = nextIndex(),
     finishNow = next === -1,
@@ -418,6 +425,7 @@ function update() {
 }
 function change(i, v, absolute = false) {
   if (phase !== 'play' || replaying) return;
+  if (reading?.target === 'feedback') stopReading();
   const c = current().controls[i],
     before = structuredClone(values);
   if (c.type === 'multi' || c.toggle) values[i] ^= 1 << v;
@@ -463,6 +471,7 @@ function check() {
   showResult();
 }
 function showResult() {
+  readAloud('feedback');
   if ($('#actions').getBoundingClientRect().bottom > innerHeight)
     $('#feedback').scrollIntoView({ block: 'center', behavior: reduced() ? 'instant' : 'smooth' });
 }
@@ -500,6 +509,7 @@ function finish() {
   ${missed ? button('independent', '继续练习' + icon('go'), 'primary') : `<a href="#${next.id}" class="primary">${next.title} ${icon('go')}</a>`}
   <div class="pair">${missed ? '' : button('again', icon('reset') + '再玩一次', 'secondary')}${button('leave', icon('back') + '大厅', 'secondary')}</div>`,
   );
+  if (!missed) readAloud('award');
 }
 function resetLesson(again = false) {
   records = [];
@@ -512,6 +522,7 @@ function resetLesson(again = false) {
 let returnPage = 'home',
   scrollPos = 0;
 function route() {
+  stopReading();
   dialog.close();
   const id = location.hash.slice(1),
     c = byId(id);
@@ -546,6 +557,17 @@ document.addEventListener('click', (e) => {
   if (!btn || btn.disabled) return;
   const [cmd, a, b] = btn.dataset.do.split('/');
   switch (cmd) {
+    case 'read':
+      readAloud(a, true);
+      break;
+    case 'voice':
+      progress.voice = !progress.voice;
+      save();
+      btn.outerHTML = voiceSwitch();
+      if (progress.voice) readAloud($('#feedback .explain') ? 'feedback' : 'prompt');
+      else stopReading();
+      toast(progress.voice ? 'qinqin 自动朗读已开启' : '已切换为点读');
+      break;
     case 'sound':
       progress.sound = !progress.sound;
       save();
@@ -605,6 +627,7 @@ document.addEventListener('click', (e) => {
       );
       break;
     case 'close':
+      stopReading();
       dialog.close();
       break;
     case 'teacher':
@@ -679,6 +702,11 @@ document.addEventListener('keydown', (e) => {
     e.target.closest('[data-touch]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }
 });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopReading();
+});
+window.addEventListener('pagehide', stopReading);
+dialog.addEventListener('cancel', stopReading);
 document.addEventListener('fullscreenchange', header);
 window.addEventListener('hashchange', route);
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';

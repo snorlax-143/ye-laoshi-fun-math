@@ -20,7 +20,7 @@ async function check() {
       if (m.type() === 'error') failures.push(m.text());
     });
     p.on('request', (r) => {
-      if (!r.url().startsWith('file:')) failures.push(r.url());
+      if (!/^(file:|data:audio\/mpeg)/.test(r.url())) failures.push(r.url());
     });
     p.setDefaultTimeout(4500);
     await p.goto(url);
@@ -40,6 +40,8 @@ async function check() {
     await click('fav/D06');
     await p.click('a[href="#fav"]');
     await p.locator('a[href="#D06"]').click();
+    await click('voice');
+    assert.equal(await p.evaluate(() => progress.voice), false);
     await click('teacher');
     await click('demo');
     await click('retry');
@@ -143,13 +145,18 @@ async function check() {
           for (const el of document.querySelectorAll('.game button')) {
             assert(el.textContent.trim() || el.getAttribute('aria-label'), '图标没有说明');
           }
+          const voiced = (text) => narrationParts(text).every((x) => qinqinClips[x]);
+          assert(voiced(t.prompt), '缺少读题录音');
           const prior = completed;
           fit();
           press('hint');
+          assert(voiced($('#feedback .explain span').textContent), '缺少提示录音');
           press('check');
+          assert(voiced($('#feedback .explain span').textContent), '缺少错答录音');
           assert(phase === 'play' && feedback === 'miss' && $('#feedback').textContent.trim(), '错答被接受');
           press('teacher');
           press('demo');
+          assert(voiced($('#feedback .explain span').textContent), '缺少演示录音');
           assert(phase === 'demo' && verify(t, values) && prior === completed, '演示失败');
           fit();
           press('retry');
@@ -186,6 +193,8 @@ async function check() {
               hasStar(playing.id) === (r === total - 1),
             '无法通过 ' + JSON.stringify(values),
           );
+          assert(voiced($('#feedback .explain span').textContent), '缺少讲解录音');
+          assert(!reading, '点读模式不应自动播放');
           press('next');
         }
         assert(document.querySelector('dialog[open]') && hasStar(playing.id), '未获星星');

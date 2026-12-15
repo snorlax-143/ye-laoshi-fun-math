@@ -1,5 +1,14 @@
 'use strict';
+const headset =
+  '<path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>';
+const note =
+  '<path d="M8 17V6l12-3v11"/><ellipse cx="5" cy="18" rx="3" ry="2.4"/><ellipse cx="17" cy="15" rx="3" ry="2.4"/>';
 const icons = {
+  headphones: headset,
+  headphonesOff: headset + '<path d="M3 3l18 18" stroke="white" stroke-width="5"/><path d="M3 3l18 18"/>',
+  note,
+  noteOff: note + '<path d="M3 3l18 18" stroke="white" stroke-width="5"/><path d="M3 3l18 18"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
   flower:
     '<path d="M9 7a3 3 0 0 1 6 0 3 3 0 0 1 3 5 3 3 0 0 1-3 5 3 3 0 0 1-6 0 3 3 0 0 1-3-5 3 3 0 0 1 3-5Z"/><circle cx="12" cy="12" r="2"/>',
   miss: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',

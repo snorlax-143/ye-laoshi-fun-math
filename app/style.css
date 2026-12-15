@@ -691,8 +691,44 @@ footer {
 .explain {
   align-items: flex-start;
 }
-.explain svg {
+.explain > svg {
   margin-top: 4px;
+}
+.questionText {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gameHead .autoVoice[aria-pressed='true'] {
+  color: var(--teal);
+  border-color: #9de6cf;
+  background: #dcfaef;
+}
+.gameTools {
+  flex-shrink: 0;
+}
+.readBtn {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  background: #e4f8f2;
+  color: #047b64;
+}
+.explain .readBtn {
+  width: 36px;
+  height: 36px;
+  background: #ffffffbb;
+  color: inherit;
+  margin-left: auto;
+}
+.readBtn:hover {
+  box-shadow: 0 0 0 2px #0b957a55;
+}
+.readBtn[aria-pressed='true'] {
+  color: white;
+  background: #078d71;
+  box-shadow: 0 0 0 4px #19b6941c;
 }
 .stage h2 {
   text-wrap: balance;
@@ -1359,6 +1395,13 @@ dialog .primary {
   }
   .level strong {
     font-size: 16px;
+  }
+  .readBtn {
+    width: 36px;
+    height: 36px;
+  }
+  .questionText {
+    gap: 6px;
   }
   .stage h2 {
     font-size: 17px;
