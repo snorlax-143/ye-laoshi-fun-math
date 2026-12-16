@@ -121,3 +121,5 @@ node tools/voice-check.cjs
 ```
 
 合成程序优先使用 qinqin 配置的参考音频，路径失效时从同音色的课程切片中匹配同一句，也可以通过 `--ref-audio` 指定本地副本。参考录音和模型权重不随游戏分发。只想修改单句时，可以先将朗读稿 JSON 精简到对应条目，再合成和编码。浏览器语音检查会验证两个入口的播放与中断，并逐一解码单文件中的音频。
+
+如果你觉得这个项目有用，欢迎在 [GitHub](https://github.com/snorlax-143/ye-laoshi-fun-math) 点个 **Star**。
