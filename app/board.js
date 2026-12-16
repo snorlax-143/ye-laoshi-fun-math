@@ -47,8 +47,20 @@ const pale = '#dcebe9',
   leaf = '#21b88c',
   sky = '#4f93ee',
   rose = '#fa7552';
-function hit(control, value, child, label) {
-  return `<g role="button" tabindex="0" class="hit" aria-label="${label ?? value}" data-touch="${control}" data-value="${value}">${child}</g>`;
+function hit(control, value, child, label, key = '') {
+  return `<g role="button" tabindex="0" class="hit" aria-label="${label ?? value}" data-touch="${control}" data-value="${value}"${key ? ` data-key="${key}"` : ''}>${child}</g>`;
+}
+// 只让新出现的物件入场，留在原位的物件不随每次点击反复跳动。
+function arrival(key, child, delay = 0) {
+  return `<g data-arrive="${key}" data-delay="${delay}">${child}</g>`;
+}
+function plusSpot(x, y, r) {
+  return g(
+    x,
+    y,
+    dot(0, 0, r, '#d1f6ec', 'stroke="#49b298" stroke-width="2" ' + dash) +
+      path('M-10 0H10M0-10V10', 'none', '#07896f', 4),
+  );
 }
 function movable(key, x, y, child) {
   return `<g data-move="${key}" transform="translate(${x} ${y})">${child}</g>`;
@@ -273,6 +285,7 @@ function zone(i, x, y, w, h, read, mode = 'ew') {
 const band = (n, y, i = 0) => zone(i, 91, y - 9, 618, 67, (x) => Math.round(((x - 118) * n) / 560));
 
 const paintRows = (x, y, cols, rows, w, h) => ({
+  cue: '点格子，涂到这里',
   zones: [
     zone(
       0,
@@ -288,6 +301,7 @@ const paintRows = (x, y, cols, rows, w, h) => ({
 });
 function clockDial(offset = 0) {
   return {
+    cue: '在钟面上拨针',
     zones: [
       zone(
         0,
@@ -308,5 +322,5 @@ function clockDial(offset = 0) {
 const tenGrid = paintRows(337, 37, 10, 10, 260, 260);
 
 const pict = (c, symbols) => ({ ...c, symbols });
-const sameBand = (n, y) => ({ zones: [band(n, y)] });
+const sameBand = (n, y) => ({ cue: '点纸带，选到这里', zones: [band(n, y)] });
 const sample = (items, offset) => items.slice(offset).concat(items.slice(0, offset));

@@ -135,6 +135,9 @@ async function check() {
         for (let r = 0; r < total; r++) {
           const t = current();
           assert(keyOf() === r, '题目顺序');
+          const blooms = () => document.querySelectorAll('#partner .bloom').length;
+          const previousBlooms = bits((completed >>> (roundIndex * size())) & 15);
+          assert($('#partner .animal') && blooms() === previousBlooms, '伙伴或开花记录');
           assert($('[data-do="question/' + question + '"]').getAttribute('aria-pressed') === 'true', '题号');
           assert(document.querySelectorAll('.qbtn').length === 4, '题量');
           assert(!document.querySelector('input[type=range],[role=slider]'), '不应有滑块');
@@ -157,7 +160,10 @@ async function check() {
           press('teacher');
           press('demo');
           assert(voiced($('#feedback .explain span').textContent), '缺少演示录音');
-          assert(phase === 'demo' && verify(t, values) && prior === completed, '演示失败');
+          assert(
+            phase === 'demo' && verify(t, values) && prior === completed && blooms() === previousBlooms,
+            '演示失败',
+          );
           fit();
           press('retry');
           for (const [i, c] of t.controls.entries()) {
@@ -189,6 +195,7 @@ async function check() {
           assert(
             phase === 'solved' &&
               passed(r) &&
+              blooms() === question + 1 &&
               $('#questions .current.done') &&
               hasStar(playing.id) === (r === total - 1),
             '无法通过 ' + JSON.stringify(values),

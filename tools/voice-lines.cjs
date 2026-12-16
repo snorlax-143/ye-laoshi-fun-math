@@ -108,7 +108,18 @@ function speak(text) {
 
 // Enumerate every reachable variation of a hint, including multi-step controls.
 function lines() {
-  const code = ['catalog', 'art', 'cover', 'board', 'numbers', 'geometry', 'data', 'life', 'narration']
+  const code = [
+    'catalog',
+    'art',
+    'cover',
+    'board',
+    'characters',
+    'numbers',
+    'geometry',
+    'data',
+    'life',
+    'narration',
+  ]
     .map((f) => fs.readFileSync(path.join(root, 'app', f + '.js'), 'utf8'))
     .join('\n');
   const { lessons, narrationParts } = vm.runInNewContext(code + '\n;({lessons,narrationParts})', {

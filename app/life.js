@@ -10,19 +10,30 @@ function story(a, d, kind) {
     ][kind],
     ([v]) =>
       [kind === 2 ? v : a, Math.abs(d), kind === 2 ? result : v]
-        .map((n, j) =>
-          g(
-            136 + 224 * j,
-            148,
-            rect(-97, -98, 194, 193, 'white', 16) +
-              txt(0, -60, ['原来', d > 0 ? '送来' : '送走', '最后'][j], 22) +
-              dots(n, 3, -48, -23, 48, 40, (x, y, i) => rise(berry(x, y, 1.34, j === 1 ? 0 : 2), i)),
-          ),
-        )
+        .map((n, j) => {
+          const editable = j === (kind === 2 ? 0 : 2);
+          const card =
+            rect(
+              -97,
+              -98,
+              194,
+              193,
+              editable ? '#edfffa' : 'white',
+              16,
+              editable ? 'stroke="#17a080" stroke-width="4" ' + dash : '',
+            ) +
+            txt(0, -60, ['原来', d > 0 ? '送来' : '送走', '最后'][j], 22) +
+            dots(n, 3, -48, -23, 48, 40, (x, y, i) =>
+              arrival('ball' + j + '-' + i, berry(x, y, 1.34, j === 1 ? 0 : 2)),
+            ) +
+            (editable && n < 9 ? plusSpot(-48 + (n % 3) * 48, -23 + Math.floor(n / 3) * 40, 18) : '');
+          return g(136 + 224 * j, 148, editable && v < 9 ? hit(0, v + 1, card, '添一个球', 'story') : card);
+        })
         .join('') + endNote(['最后有 ' + v + ' 个', '还剩 ' + v + ' 个', '原来有 ' + v + ' 个'][kind]),
     [K(kind === 2 ? '原来' : '最后', 0, 9, kind === 2 ? a : result, 0, ' 个')],
     ['把第一幅和第二幅合在一起。', '从第一幅里拿走第二幅那么多。', '把新来的球从最后的数量中去掉。'][kind],
     a + (d > 0 ? '＋' : '−') + Math.abs(d) + '＝' + result + ' 个。',
+    { cue: '点虚线框，添一个球' },
   );
 }
 lesson(
@@ -36,17 +47,75 @@ lesson(
   ],
   ([a, b, c, d, e, f]) => [story(a, b, 0), story(c, -d, 1), story(e, f, 2)],
 );
+function wallet(v, change = false) {
+  const count = change ? 6 : 10,
+    cols = change ? 3 : 5,
+    w = change ? 218 : 344;
+  return g(
+    change ? 544 : 499,
+    159,
+    rect(-w / 2, -82, w, 161, '#ce6736', 20) +
+      rect(-w / 2, -89, w, 161, '#ffac53', 20) +
+      rect(-w / 2 + 7, -82, w - 14, 147, 'none', 14, 'stroke="#ffedb6" stroke-width="3" ' + dash) +
+      rect(-w / 2 + 15, -73, w - 30, 129, '#b85b36', 13) +
+      dots(count, cols, -(cols - 1) * 30, -38, 60, 58, (x, y, i) => {
+        const note = change
+          ? dot(0, 2, 23, '#c67921') +
+            dot(0, 0, 23, '#ffda43') +
+            dot(0, 0, 17, '#fff39c') +
+            txt(0, 7, '1', 22, '#ae5c21')
+          : rect(-26, -18, 52, 40, '#158569', 6) +
+            rect(-26, -22, 52, 40, '#7dedd0', 6) +
+            rect(-22, -18, 44, 32, '#cbffeb', 4) +
+            txt(0, 6, '1', 23, '#147c61');
+        const content =
+          i < v ? arrival('money' + i, note) : i === v ? plusSpot(0, 0, 22) : dot(0, 0, 6, '#ec9667');
+        return g(
+          x,
+          y,
+          i > v
+            ? content
+            : hit(
+                0,
+                i < v ? v - 1 : v + 1,
+                content + rect(-29, -28, 58, 56, 'transparent'),
+                i < v ? '收回一元' : '放入一元',
+                i < v ? 'money' + i : 'addMoney',
+              ),
+        );
+      }) +
+      rect(-26, 62, 52, 21, '#f67f41', 7) +
+      dot(0, 73, 7, '#fff2a3'),
+  );
+}
 function payment(price, full) {
   return task(
     full ? '换一种付法' : '凑够钱',
     full ? `只用 1 元券，买 ${price} 元的书。` : `书价 ${price} 元。已有一张 5 元券，还差几张 1 元券？`,
-    ([v]) =>
+    ([v], solved) =>
       topNote('故事书　' + price + ' 元') +
-      plank(75, 76, 129, 168, sky) +
-      star(139, 146, 39) +
-      txt(140, 219, '故事书', 22, 'white') +
-      (!full ? g(282, 117, plank(-41, -27, 82, 54, '#52bd95') + txt(0, 8, '5 元', 21, 'white')) : '') +
-      coins(377, 117, v, 1, 5, 56) +
+      g(
+        137,
+        161,
+        rect(-72, -87, 141, 178, '#185c93', 10) +
+          rect(-66, -82, 133, 167, '#fffada', 8) +
+          plank(-73, -91, 138, 165, sky) +
+          line(-58, -84, -58, 70, '#306cbc', 4) +
+          g(1, -21, friendHead('G', solved ? 'solved' : 'play'), 'scale(.89)') +
+          gleam(46, -58, 8) +
+          gleam(-43, 17, 6) +
+          txt(1, 54, '故事书', 23, 'white'),
+      ) +
+      (!full
+        ? g(
+            269,
+            154,
+            plank(-45, -29, 90, 58, '#52bd95') +
+              rect(-39, -23, 78, 46, '#aaf6df', 6) +
+              txt(0, 8, '5 元', 23, '#096756'),
+          )
+        : '') +
+      wallet(v) +
       endNote('付了 ' + (v + (full ? 0 : 5)) + ' 元', mint),
     [K('1 元券', 0, 10, price - (full ? 0 : 5), 0, ' 张')],
 
@@ -54,6 +123,7 @@ function payment(price, full) {
     full
       ? `${price} 张 1 元券就是 ${price} 元。张数变了，总钱数不变。`
       : `5＋${price - 5}＝${price} 元，共 ${price - 4} 张券。`,
+    { cue: '点加号放钱，点钱收回' },
   );
 }
 lesson('P02', '用不同面值凑同样多的钱，再用加法检查找零。', [8, 6, 9, 7], (price) => [
@@ -65,13 +135,14 @@ lesson('P02', '用不同面值凑同样多的钱，再用加法检查找零。',
     ([v]) =>
       topNote('付了 10 元') +
       coins(114, 139, price) +
-      coins(498, 139, v, 1, 3) +
-      txt(225, 249, '书价', 21) +
-      txt(555, 249, '找回', 21) +
+      wallet(v, true) +
+      txt(225, 268, '书价', 21) +
+      txt(544, 268, '找回', 21) +
       endNote('合计 ' + (price + v) + ' 元'),
     [K('找回', 0, 6, 10 - price, 0, ' 元')],
     '书价加找回的钱，应等于付出的钱。',
     `10−${price}＝${10 - price} 元。验算，${price}＋${10 - price}＝10。`,
+    { cue: '点加号找钱，点钱收回' },
   ),
 ]);
 const twoDigits = (n) => String(n).padStart(2, '0');
@@ -466,11 +537,22 @@ lesson(
     ];
   },
 );
+function campusRoute(dir) {
+  const horizontal = dir === 2 || dir === 6;
+  return {
+    cue: '沿方格移动房子',
+    zones: [
+      horizontal
+        ? zone(0, 68, 132, 436, 106, (x) => (dir === 2 ? x - 94 : 478 - x) / 48, 'grab')
+        : zone(0, 202, 12, 124, 265, (x, y) => (dir === 0 ? 266 - y : y - 42) / 28, 'grab'),
+    ],
+  };
+}
 function routeMap(n, step, dir) {
   const horizontal = dir % 4 !== 0,
     w = horizontal ? 8 : 5,
     h = horizontal ? 4 : 8,
-    s = horizontal ? 48 : 30,
+    s = horizontal ? 48 : 28,
     x = horizontal ? (dir === 2 ? 0 : w) * s : 2 * s,
     y = horizontal ? 3 * s : dir === 0 ? h * s : 0,
     u = x + (dir === 2 ? 1 : dir === 6 ? -1 : 0) * n * s,
@@ -478,8 +560,9 @@ function routeMap(n, step, dir) {
   return (
     g(
       horizontal ? 94 : 210,
-      horizontal ? 63 : 49,
-      grid(0, 0, w, h, s, () => '#fff', 2) +
+      horizontal ? 63 : 42,
+      rect(-2, -2, w * s + 2, h * s + 2, '#b8d9df', 5) +
+        grid(0, 0, w, h, s, () => '#fff', 2) +
         line(x, y, u, v, leaf, 8) +
         dot(x, y, 10, coral) +
         txt(horizontal ? x : x - 61, horizontal ? y + 36 : y + 6, '校门', 20) +
@@ -491,7 +574,7 @@ function routeMap(n, step, dir) {
             0,
             0,
             path('M-24-29 0-50 24-29Z', rose) + rect(-18, -29, 36, 29, '#ffd778') + rect(-6, -17, 12, 17, ink),
-            horizontal ? '' : 'scale(.8)',
+            horizontal ? '' : dir === 4 ? 'translate(0 21) scale(.7)' : 'scale(.7)',
           ),
         ),
     ) +
@@ -530,6 +613,7 @@ lesson(
         [K('图上距离', 1, 8, cm, 1, ' 厘米')],
         `${distance} 米里有几个 ${scale} 米？`,
         `${distance}÷${scale}＝${cm}，图上要向${dirs[dir]}画 ${cm} 厘米。`,
+        campusRoute(dir),
       ),
       task(
         '缩小导览图',
@@ -538,6 +622,7 @@ lesson(
         [K('图上距离', 1, 8, cm / 2, cm, ' 厘米')],
         '每格代表的距离变成两倍，需要几格？',
         `${distance}÷${scale * 2}＝${cm / 2}。图上距离减半，实际距离不变。`,
+        campusRoute(dir),
       ),
     ];
   },
@@ -568,7 +653,9 @@ lesson(
             ['地块', '尺寸／米', '面积／m²', '总价／元', '票数'],
             plots.map((p, j) => [names[j], p[0] + ' × ' + p[1], area(p), quotes[j], p[2]]),
             { h: 57, y: 54, focus: v + 1 },
-          ) + endNote('每平方米 ' + price + ' 元　预算 ' + budget + ' 元', mint, 22),
+          ) +
+          rep(2, (j) => hit(0, j, rect(52, 111 + j * 57, 616, 54, 'transparent'), names[j])) +
+          endNote('每平方米 ' + price + ' 元　预算 ' + budget + ' 元', mint, 22),
         [O('方案', names, choice)],
         '先排除超支的地块，再看票数。花完预算也可以。',
         `甲地 ${quotes[0]} 元，乙地 ${quotes[1]} 元。` +
@@ -604,7 +691,7 @@ lesson(
   },
 );
 const players = ['小青', '小叶'];
-function baskets(v, shots, rate) {
+function baskets(v, shots, rate, selectable = true) {
   return (
     table(
       ['球员', '投中／次', '出手／次', ...(rate ? ['命中率'] : [])],
@@ -618,6 +705,16 @@ function baskets(v, shots, rate) {
           rep(total, (j) => dot(157 + j * 25, 204 + 43 * i, 9, j < n ? leaf : '#b8cfda')),
       )
       .join('') +
+    (selectable
+      ? rep(2, (i) =>
+          hit(
+            0,
+            i,
+            rect(52, 78 + 47 * i, 615, 44, 'transparent') + rect(47, 183 + 43 * i, 620, 42, 'transparent'),
+            players[i],
+          ),
+        )
+      : '') +
     endNote('绿点投中　灰点未中', mint, 20)
   );
 }
@@ -677,7 +774,7 @@ lesson(
       task(
         '看证据',
         `“${claims[i]}”能从表中确定吗？`,
-        () => baskets(-1, shots, true),
+        () => baskets(-1, shots, true, false),
         [O('判断', ['能确定', '不能确定'], i % 2 ? 0 : 1)],
         '这张表记录了几场比赛？',
         i % 2
@@ -711,7 +808,7 @@ lesson(
         [K('周三用水', 0, 120, c, 30, ' 升', 10)],
         `周三用了 ${c} 升。对照纵轴找到对应高度。`,
         `先${delta(a, b)}，再${delta(b, c)}。三天日均 ${avg} 升。`,
-        { zones: [zone(0, 548, 48, 110, 205, (x, y) => ((240 - y) / 163) * 120, 'ns')] },
+        { cue: '拖动周三的点', zones: [zone(0, 548, 48, 110, 205, (x, y) => ((240 - y) / 163) * 120, 'ns')] },
       ),
       task(
         '节水目标',

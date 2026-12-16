@@ -4,7 +4,7 @@ const fs = require('node:fs'),
   path = require('node:path'),
   vm = require('node:vm');
 process.chdir(path.resolve(__dirname, '..'));
-const names = ['catalog', 'art', 'cover', 'board', 'numbers', 'geometry', 'data', 'life'];
+const names = ['catalog', 'art', 'cover', 'board', 'characters', 'numbers', 'geometry', 'data', 'life'];
 const src = names.map((name) => fs.readFileSync('app/' + name + '.js', 'utf8')).join('\n');
 vm.runInNewContext(src + '\n(' + checks.toString() + ')()', { assert, console, structuredClone });
 function checks() {
@@ -19,6 +19,21 @@ function checks() {
     assert(lesson.goal && lesson.rounds.length >= 3, c.id);
     assert(c.kit && c.pre.every((k) => lessons[k]), c.id);
     inspect(thumbnail(c.id), c.id + ' cover');
+    assert(
+      lesson.rounds.some((set) =>
+        set.every(
+          (t) =>
+            t.zones?.length ||
+            /data-touch=|data-stack=/.test(
+              t.draw(
+                t.controls.map((k) => k.start),
+                false,
+              ),
+            ),
+        ),
+      ),
+      c.id + ' 缺少画面互动',
+    );
     for (const [j, set] of lesson.rounds.entries()) {
       stages++;
       assert.equal(set.length, 4, c.id);
@@ -86,10 +101,16 @@ function checks() {
   }
   assert.equal(stages, 152);
   assert.equal(n, 608);
-  for (let i = 0; i < 4; i++) {
+  for (const [i, [from, to]] of chipRoutes.entries()) {
     const a = transfer([2, 4, 9], i);
     assert.equal(sum(a), 15);
-    assert(a.every((x) => x >= 0));
+    assert.equal(a[from], [2, 4, 9][from] - 1);
+    assert.equal(a[to], [2, 4, 9][to] + 1);
+    for (const edge of [0, 10]) {
+      const b = [3, 3, 3];
+      b[edge ? to : from] = edge;
+      assert.deepEqual(transfer(b, i), b);
+    }
   }
   const test = (id, i, inputs) => assert(same(lessons[id].rounds[i - 1][0], inputs), id + ' ' + i);
   for (const [q, [tables, each]] of [

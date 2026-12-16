@@ -153,7 +153,7 @@ function library() {
   main.innerHTML =
     (page === 'home'
       ? `<section class="hero">${heroArt()}<div class="welcome"><h1>数学探险岛</h1><p>50 款游戏 · 608 道练习</p>
-    ${button('start', icon('play', 21) + '开始探险', 'start')}</div></section>`
+    <div class="welcomeButtons">${button('start', icon('play', 21) + '开始探险', 'start')}${friendPicker()}</div></div></section>`
       : `<section class="pageTitle">${icon('heart', 32, '#fe8b80')}<h1>我的收藏</h1><span>${progress.fav.length} 个游戏</span></section>`) +
     `<section class="filters"><div class="pills">${grades.map((name, i) => button('grade/' + i, name, filter.grade === i ? 'selected' : '', '', 'aria-pressed="' + (filter.grade === i) + '"')).join('')}</div>
     <div class="searchTools"><label class="select">${icon('filter', 17)}<select id="area" aria-label="按领域筛选"><option value="">全部领域</option>${areas.map((a) => '<option>' + a + '</option>').join('')}</select>${icon('down', 15)}</label>
@@ -268,6 +268,7 @@ function jumpRound(i) {
 }
 function startRound(i, q = 0, clear = false) {
   stopReading();
+  cancelChip();
   roundIndex = i;
   question = q;
   if (clear) delete records[keyOf()];
@@ -294,6 +295,7 @@ function startRound(i, q = 0, clear = false) {
     <div class="playTools">${tool('retry', 'reset', '重做本题')}${tool('replay', 'replay', '回放操作')}</div></div>
    </section>
    <aside class="workbench">
+    <button type="button" class="partner" id="partner" data-do="greet"></button>
     <div id="controls"></div>
     <section id="feedback" role="status" aria-live="polite"></section>
     <div id="actions"></div>
@@ -330,10 +332,12 @@ function draw(from = null) {
   board
     .querySelectorAll('[data-move]')
     .forEach((n) => oldPositions.set(n.dataset.move, n.getAttribute('transform')));
-  const focus = document.activeElement?.closest('[data-touch]');
+  const focus = document.activeElement?.closest('[data-touch],[data-stack]');
+  if (chip?.ghost) oldPositions.set(chip.source.dataset.move, chip.ghost.getAttribute('transform'));
+  cancelChip();
   const drag = phase === 'play' && interaction();
-  const html =
-    current().draw(values, phase !== 'play', from) + (drag ? drag.zones.map((z) => z.shape).join('') : '');
+  const showSolution = phase !== 'play' && (!replaying || verify(current(), values));
+  const html = current().draw(values, showSolution, from) + (drag ? drag.zones.map((z) => z.shape).join('') : '');
   if (from && board.lastScene === html) return;
   board.lastScene = html;
   if (playing.id === 'D03' && roundIndex === 0 && from) {
@@ -368,19 +372,25 @@ function draw(from = null) {
   }
   if (focus && phase === 'play')
     board
-      .querySelector('[data-touch="' + focus.dataset.touch + '"][data-value="' + focus.dataset.value + '"]')
+      .querySelector(
+        focus.hasAttribute('data-stack')
+          ? '[data-stack="' + focus.dataset.stack + '"]'
+          : focus.dataset.key
+            ? '[data-key="' + focus.dataset.key + '"]'
+            : '[data-touch="' + focus.dataset.touch + '"][data-value="' + focus.dataset.value + '"]',
+      )
       ?.focus({ preventScroll: true });
 }
 
 function control(c, i) {
   const v = values[i];
-  if (c.type === 'touch') return `<div class="touchLabel">${icon('tap', 24)}${c.label}</div>`;
+  if (c.type === 'touch') return '';
   if (c.type === 'step')
     return `<div class="control"><b>${c.label}</b><div role="group" aria-label="${c.label}" class="stepper">
  ${button('step/' + i + '/-1', icon('minus', 24), '', '减少' + c.label, v <= c.min ? 'disabled' : '')}
  <output aria-label="${c.label}">${v}${c.unit}</output>
  ${button('step/' + i + '/1', icon('plus', 24), '', '增加' + c.label, v >= c.max ? 'disabled' : '')}</div></div>`;
-  return `<div class="control">${c.label ? '<b>' + c.label + '</b>' : ''}<div class="options">
+  return `<div class="control${playing.id === 'D03' && c.type === 'action' ? ' chipButtons' : ''}">${c.label ? '<b>' + c.label + '</b>' : ''}<div class="options">
   ${c.items
     .map((item, j) => {
       const on = c.type === 'multi' ? (v >> j) & 1 : c.type === 'pick' && v === j;
@@ -400,6 +410,7 @@ function update() {
     solved = phase !== 'play',
     active = document.activeElement?.dataset.do;
   questionBar();
+  showPartner();
   $('#controls').innerHTML = solved ? '' : t.controls.map(control).join('');
   let msg = solved ? t.why : feedback ? (feedback === 'miss' && t.error) || t.hint : '';
   if (typeof msg === 'function') msg = msg(values);
@@ -430,13 +441,16 @@ function change(i, v, absolute = false) {
     before = structuredClone(values);
   if (c.type === 'multi' || c.toggle) values[i] ^= 1 << v;
   else if (c.type === 'action') values[i] = c.change(values[i], v);
-  else if (c.type === 'step') values[i] = clamp(fmt(absolute ? v : values[i] + v * c.step), c.min, c.max);
-  else values[i] = v;
+  else if (c.type === 'step') {
+    if (Array.isArray(v)) values.splice(i, v.length, ...v);
+    else values[i] = clamp(fmt(absolute ? v : values[i] + v * c.step), c.min, c.max);
+  } else values[i] = v;
   frames.push(structuredClone(values));
   if (frames.length > 240) frames.splice(1, 1);
   feedback = '';
   draw(before);
   update();
+  if (!pointerDrag) bouncePartner();
   chime([430 + i * 70 + (typeof values[i] === 'number' ? (values[i] % 8) * 32 : 0)], 0.026);
 }
 function verify(t, v) {
@@ -457,6 +471,7 @@ function check() {
     chime([523, 659, 784]);
     draw();
     update();
+    bouncePartner(true);
     celebrate();
   } else {
     feedback = 'miss';
@@ -470,10 +485,35 @@ function check() {
   }
   showResult();
 }
+function hint() {
+  feedback = 'hint';
+  update();
+  showResult();
+}
 function showResult() {
   readAloud('feedback');
   if ($('#actions').getBoundingClientRect().bottom > innerHeight)
     $('#feedback').scrollIntoView({ block: 'center', behavior: reduced() ? 'instant' : 'smooth' });
+}
+// 轻触时的光点绘制在画布外层，重绘题目不会抹掉它们，也不会挡住下一次点击。
+function spark(e) {
+  if (reduced()) return;
+  const box = $('.frame'),
+    bounds = box.getBoundingClientRect();
+  const glow = document.createElement('i');
+  glow.className = 'tapSpark';
+  glow.style.left = e.clientX - bounds.left + 'px';
+  glow.style.top = e.clientY - bounds.top + 'px';
+  glow.innerHTML = `<svg viewBox="-36 -36 72 72" width="72" height="72">${dot(0, 0, 22, 'none', 'stroke="#fff" stroke-width="2.5"') + gleam(18, -18, 10, '#ffbf2d') + gleam(-22, 7, 9, '#ffd644') + gleam(9, 21, 6, '#29bd9a')}</svg>`;
+  box.append(glow);
+  glow.animate(
+    [
+      { transform: 'scale(.28)' },
+      { opacity: 1, offset: 0.34 },
+      { transform: 'scale(1.17) rotate(18deg)', opacity: 0 },
+    ],
+    { duration: 450, easing: 'ease-out' },
+  ).onfinish = () => glow.remove();
 }
 function celebrate() {
   const box = $('.frame');
@@ -546,7 +586,14 @@ function route() {
 document.addEventListener('click', (e) => {
   const hitEl = e.target.closest('[data-touch]'),
     btn = e.target.closest('[data-do]');
+  const pile = e.target.closest('[data-stack]');
+  if (pile) {
+    tapStack(pile);
+    return;
+  }
   if (hitEl) {
+    if (phase !== 'play' || replaying) return;
+    if (e.detail) spark(e);
     change(+hitEl.dataset.touch, +hitEl.dataset.value, true);
     return;
   }
@@ -588,6 +635,20 @@ document.addEventListener('click', (e) => {
         el.setAttribute('aria-pressed', +a === i);
       });
       filterGames();
+      break;
+    case 'friends':
+      chooseFriend();
+      break;
+    case 'take':
+      progress.friend = a;
+      save();
+      dialog.close();
+      $('.pickFriend').outerHTML = friendPicker();
+      $('.pickFriend').focus({ preventScroll: true });
+      chime([659, 784]);
+      break;
+    case 'greet':
+      greet();
       break;
     case 'start':
       location.hash = (games.find((c) => !hasStar(c.id)) || games[0]).id;
@@ -638,9 +699,7 @@ document.addEventListener('click', (e) => {
       change(+a, +b);
       break;
     case 'hint':
-      feedback = 'hint';
-      update();
-      showResult();
+      hint();
       break;
     case 'check':
       check();
@@ -697,9 +756,9 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
-  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-touch]')) {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-touch],[data-stack]')) {
     e.preventDefault();
-    e.target.closest('[data-touch]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    e.target.closest('[data-touch],[data-stack]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }
 });
 document.addEventListener('visibilitychange', () => {
@@ -743,6 +802,18 @@ function animateScene(previous, board, from) {
   }
   if (!from) return;
   const id = playing.id;
+  const oldKeys = new Set([...previous.querySelectorAll('[data-arrive]')].map((el) => el.dataset.arrive));
+  svg.querySelectorAll('[data-arrive]').forEach((el) => {
+    if (oldKeys.has(el.dataset.arrive)) return;
+    el.animate(
+      [
+        { transform: 'translateY(-28px) scale(.7)', opacity: 0 },
+        { transform: 'translateY(3px) scale(1.06,.92)', opacity: 1, offset: 0.72 },
+        { transform: 'none' },
+      ],
+      { duration: 365, delay: +el.dataset.delay, easing: 'ease-out', fill: 'backwards' },
+    );
+  });
   // 只转动指针或滚轮，刻度始终固定。
   board.querySelectorAll('[data-turn]').forEach((n) => {
     const old = previous.querySelector('[data-turn="' + n.dataset.turn + '"]');
@@ -822,6 +893,62 @@ function animateScene(previous, board, from) {
   }
 }
 
+// 移多补少。拖动只搬动顶端的筹码，放到另一堆才写入操作记录。
+// 键盘和两次点按走同一条转移路径。
+let chip = null;
+function moveChip(from, to) {
+  const index = chipRoutes.findIndex(([a, b]) => a === from && b === to);
+  if (index >= 0 && values[0][from] > 0 && values[0][to] < 10) change(0, index);
+}
+function tapStack(pile) {
+  if (phase !== 'play' || replaying) return;
+  const marked = $('[data-stack][aria-pressed="true"]');
+  const i = +pile.dataset.stack;
+  if (marked) {
+    marked.setAttribute('aria-pressed', 'false');
+    moveChip(+marked.dataset.stack, i);
+  } else if (values[0][i]) {
+    pile.setAttribute('aria-pressed', 'true');
+    chime([570]);
+  }
+}
+function startChip(e, pile) {
+  const i = +pile.dataset.stack;
+  if (!values[0][i]) return;
+  chip = { pile, pointer: e.pointerId, x: e.clientX, y: e.clientY };
+}
+function dragChip(e) {
+  if (!chip || chip.pointer !== e.pointerId || replaying || phase !== 'play') return;
+  if (!chip.pile.isConnected) {
+    cancelChip();
+    return;
+  }
+  const { pile } = chip;
+  if (!chip.ghost) {
+    if (Math.hypot(e.clientX - chip.x, e.clientY - chip.y) < 6) return;
+    $('#board').setPointerCapture(e.pointerId);
+    $('[data-stack][aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+    const token = pile.querySelectorAll('[data-move]');
+    chip.source = token[token.length - 1];
+    chip.source.style.opacity = 0.24;
+    chip.ghost = chip.source.cloneNode(true);
+    chip.ghost.removeAttribute('data-move');
+    chip.ghost.style.cssText = 'pointer-events:none;opacity:1';
+    $('#board>svg').append(chip.ghost);
+    pile.setAttribute('aria-pressed', 'true');
+  }
+  const { x, y } = positionOnBoard(e);
+  chip.ghost.setAttribute('transform', `translate(${x} ${y - 8})`);
+}
+function cancelChip() {
+  if (chip?.ghost) {
+    chip.ghost.remove();
+    chip.source.style.opacity = '';
+    chip.pile.setAttribute('aria-pressed', 'false');
+  }
+  chip = null;
+}
+
 // 拖动、点按、键盘和按钮共用同一份状态。
 function interaction() {
   return current().zones ? current() : null;
@@ -834,13 +961,21 @@ function movePiece(e) {
   const d = pointerDrag;
   if (!d || e.pointerId !== d.pointer || !d.board.isConnected || replaying || phase !== 'play') return;
   const { x, y } = positionOnBoard(e),
-    { i } = d.zone,
-    c = current().controls[i];
-  const next = d.zone.read(x, y, values[i]) + d.offset;
-  const v = clamp(c.min + Math.round((next - c.min) / c.step) * c.step, c.min, c.max);
-  if (values[i] !== v) change(i, v, true);
+    { i } = d.zone;
+  // 同时调整横边和竖边时，按一次操作记录，回放时保持形状同步。
+  const next = d.zone.read(x, y, values[i]);
+  const steps = (Array.isArray(next) ? next : [next + d.offset]).map((n, j) => {
+    const c = current().controls[i + j];
+    return clamp(c.min + Math.round((n - c.min) / c.step) * c.step, c.min, c.max);
+  });
+  if (steps.some((v, j) => v !== values[i + j])) change(i, steps, true);
 }
 document.addEventListener('pointerdown', (e) => {
+  const pile = e.target.closest('[data-stack]');
+  if (pile && e.isPrimary && e.button === 0 && !replaying && phase === 'play') {
+    startChip(e, pile);
+    return;
+  }
   const target = e.target.closest('[data-drag]');
   if (!target || !e.isPrimary || e.button !== 0 || phase !== 'play' || replaying) return;
   const board = $('#board'),
@@ -848,18 +983,34 @@ document.addEventListener('pointerdown', (e) => {
   const z = interaction().zones.find((z) => z.i === i);
   const { x, y } = positionOnBoard(e);
   let offset = 0;
-  if ((playing.id === 'N16' && roundIndex === 1 && i === 0) || (playing.id === 'G02' && roundIndex === 2)) {
+  if (
+    (playing.id === 'N16' && roundIndex === 1 && i === 0) ||
+    (playing.id === 'G02' && roundIndex === 2) ||
+    playing.id === 'P09'
+  ) {
     const delta = values[i] - z.read(x, y, values[i]);
     if (Math.abs(delta) < (playing.id === 'G02' ? 3 : 1)) offset = delta;
   }
+  spark(e);
   pointerDrag = { zone: z, pointer: e.pointerId, board, offset };
   board.setPointerCapture(e.pointerId);
   movePiece(e);
   if (z.mode === 'tap') pointerDrag = null;
 });
 document.addEventListener('pointermove', movePiece);
+document.addEventListener('pointermove', dragChip);
 for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
   document.addEventListener(evt, (e) => {
+    // 触屏先隐式捕获到按下的图形。拖动转交给画板时，图形的失去捕获事件不表示松手。
+    if (evt === 'lostpointercapture' && e.target !== $('#board')) return;
     if (pointerDrag?.pointer === e.pointerId) pointerDrag = null;
+    if (chip?.pointer === e.pointerId) {
+      const active = chip;
+      if (evt === 'pointerup' && active.ghost) {
+        const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-stack]');
+        if (target) moveChip(+active.pile.dataset.stack, +target.dataset.stack);
+      }
+      cancelChip();
+    }
   });
 route();

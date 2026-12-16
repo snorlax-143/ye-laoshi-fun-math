@@ -39,12 +39,15 @@ async function check() {
           .locator('[data-do="' + act + '"]')
           .first()
           .click();
-      const speaking = (target) =>
-        p.waitForFunction(
+      const speaking = async (target) => {
+        await p.waitForFunction(
           (t) => reading?.target === t && !reading.player.paused && reading.player.currentTime > 0,
           target,
         );
-      const stopped = async () => assert(await p.evaluate(() => reading === null));
+        assert(await p.locator('#partner.speaking').count());
+      };
+      const stopped = async () =>
+        assert(await p.evaluate(() => reading === null && !document.querySelector('#partner.speaking')));
       assert.deepEqual(await p.evaluate(() => qinqinClips), index);
       await p.click('a[href="#N04"]');
       await speaking('prompt');

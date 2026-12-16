@@ -135,7 +135,7 @@ lesson(
         [K('蓝条高度', 0, 5, b / tick, 0, ' 格')],
         '用人数除以每格代表的人数。',
         `${b}÷${tick}＝${b / tick}，涂 ${b / tick} 格。`,
-        { zones: [zone(0, 315, 40, 120, 208, (x, y) => (244 - y) / 37, 'ns')] },
+        { cue: '拖动蓝条选高度', zones: [zone(0, 315, 40, 120, 208, (x, y) => (244 - y) / 37, 'ns')] },
       ),
       task(
         '读出相差',
@@ -148,38 +148,51 @@ lesson(
     ];
   },
 );
-function balance(counts) {
+const chipRoutes = [
+  [2, 0],
+  [2, 1],
+  [0, 2],
+  [1, 2],
+  [0, 1],
+  [1, 0],
+];
+function balance(counts, interactive = false) {
   const mean = sum(counts) / 3;
-  return (
-    topNote('总数 ' + sum(counts) + ' 枚 · 分给 3 人') +
-    counts
-      .map((n, j) =>
+  const rack = counts
+    .map((n, j) => {
+      const name = ['小乐', '小青', '小叶'][j];
+      const x = 165 + 195 * j;
+      const content =
+        rect(x - 67, 52, 134, 211, '#ffffffad', 16, 'class="tray" stroke="#b3dbd7" stroke-width="2"') +
         g(
-          165 + 195 * j,
-          0,
-          rect(-59, 54, 118, 205, '#fff9', 12) + txt(0, 300, ['小乐', '小青', '小叶'][j] + ' ' + n + ' 枚', 20),
-        ),
-      )
-      .join('') +
-    counts
-      .map((n, j) =>
+          x - 52,
+          290,
+          friendHead(['P', 'G', 'D'][j], counts.every((c) => c === mean) ? 'solved' : 'play'),
+          'scale(.42)',
+        ) +
+        txt(x + 22, 299, name + ' ' + n + ' 枚', 21) +
         rep(n, (i) =>
           movable(
             'token' + j + '-' + i,
-            165 + 195 * j,
+            x,
             237 - i * 20,
-            plank(-43, 0, 86, 15, [leaf, sky, sun][j], 5),
+            plank(-47, 0, 94, 15, [leaf, sky, sun][j], 6) + path('M-34 4V11M34 4V11', 'none', '#ffffff94', 3),
           ),
-        ),
-      )
-      .join('') +
-    line(68, 255 - mean * 20, 647, 255 - mean * 20, mint, 2, dash)
+        );
+      return interactive
+        ? `<g class="hit stack" data-stack="${j}" tabindex="0" role="button" aria-pressed="false" aria-label="${name}，${n} 枚筹码">${content}${rect(x - 75, 43, 150, 269, 'transparent')}</g>`
+        : content;
+    })
+    .join('');
+  return (
+    topNote('总数 ' + sum(counts) + ' 枚 · 分给 3 人') +
+    rack +
+    line(68, 255 - mean * 20, 647, 255 - mean * 20, mint, 2.5, dash + ' pointer-events="none"')
   );
 }
 function transfer(counts, d) {
   const copy = counts.slice(),
-    from = [2, 2, 0, 1][d],
-    to = [0, 1, 2, 2][d];
+    [from, to] = chipRoutes[d];
   if (copy[from] && copy[to] < 10) {
     copy[from]--;
     copy[to]++;
@@ -209,11 +222,11 @@ lesson(
       task(
         '移多补少',
         '让三堆筹码一样高。',
-        ([v]) => balance(v),
+        ([v], solved) => balance(v, !solved),
         [action('每次 1 枚', ['叶 → 乐', '叶 → 青', '乐 → 叶', '青 → 叶'], target, counts, transfer)],
         '把高于虚线的筹码搬到低于虚线的地方。',
         `总数不变，${total}÷3＝${mean}，每人 ${mean} 枚。`,
-        { check: ([v]) => v.every((n) => n === mean) },
+        { cue: '拖一枚，或点两堆', check: ([v]) => v.every((n) => n === mean) },
       ),
       task(
         '列式',
@@ -342,24 +355,30 @@ function graphTask(k, data, labels, subject, unit) {
     ['比多少', '看变化', '看占比'][k],
     ['比较各类数量的多少，用哪种图？', '突出随时间的变化，用哪种图？', '看各部分占整体的比例，用哪种图？'][k],
     ([v]) =>
-      v < 0
-        ? topNote(title) + table(labels, [data], { y: 94, h: 65 })
-        : v === 0
-          ? bars(data, labels, 10, 2) + endNote(title, ink, 20)
-          : v === 1
-            ? trend(data, labels, 12) + endNote(title, ink, 20)
-            : k === 1
-              ? topNote(title) +
-                table(labels, [data], { y: 94, h: 65 }) +
-                endNote('这三个数合起来有意义吗？', coral, 20)
-              : pie(250, 163, 116, parts, [leaf, sky, sun]) +
-                rep(
-                  3,
-                  (i) =>
-                    rect(436, 81 + 61 * i, 25, 25, [leaf, sky, sun][i], 5) +
-                    txt(555, 103 + 61 * i, labels[i] + ' ' + pct(i), 22),
-                ) +
-                endNote(title, ink, 20),
+      hit(
+        0,
+        (v + 1) % 3,
+        (v < 0
+          ? topNote(title) + table(labels, [data], { y: 94, h: 65 })
+          : v === 0
+            ? bars(data, labels, 10, 2) + endNote(title, ink, 20)
+            : v === 1
+              ? trend(data, labels, 12) + endNote(title, ink, 20)
+              : k === 1
+                ? topNote(title) +
+                  table(labels, [data], { y: 94, h: 65 }) +
+                  endNote('这三个数合起来有意义吗？', coral, 20)
+                : pie(250, 163, 116, parts, [leaf, sky, sun]) +
+                  rep(
+                    3,
+                    (i) =>
+                      rect(436, 81 + 61 * i, 25, 25, [leaf, sky, sun][i], 5) +
+                      txt(555, 103 + 61 * i, labels[i] + ' ' + pct(i), 22),
+                  ) +
+                  endNote(title, ink, 20)) + rect(39, 26, 639, 247, 'transparent'),
+        '换成' + names[(v + 1) % 3],
+        'chart',
+      ),
     [pict(O('图表', names, k), ['bar', 'line', 'pie'])],
     ['一根直条表示一类的数量。', '按时间顺序连接相邻的数据点。', '把整体看成一个圆，每部分占一个扇形。'][k],
     [
@@ -367,6 +386,7 @@ function graphTask(k, data, labels, subject, unit) {
       `折线图能看出变化。${data[1] > data[0] ? '先升' : '先降'}${data[2] > data[1] ? '后升' : '后降'}，${labels[high]}最高。`,
       `扇形图中，整圆代表全部 ${sum(data)} ${unit}。${labels[high]}占 ${data[high]}/${sum(data)}＝${pct(high)}。`,
     ][k],
+    { cue: '点图表，换种画法' },
   );
 }
 lesson(
@@ -428,40 +448,75 @@ lesson(
       return graphTask(k, data, ...info.slice(k * 3, k * 3 + 3));
     }),
 );
-function pouch(red, history = [], mark = -1) {
-  const color = (i) => (i ? paints[3] : paints[2]);
-  return (
-    g(
-      164,
-      132,
-      path('M-69-30Q-112 10-87 78Q-57 116 0 104Q74 115 92 64Q102 3 66-30Z', '#f0a328') +
-        el(0, -29, 75, 23, '#ffce62') +
-        el(0, -28, 62, 15, '#b06927') +
-        rep(4, (i) => globe(-31 + (i % 2) * 59, 11 + Math.floor(i / 2) * 53, 23, color(i < red))) +
-        txt(0, 149, red + ' 红　' + (4 - red) + ' 蓝', 23),
-    ) +
-    (history.length
-      ? rep(2, (j) =>
+function luckyBag(red, color) {
+  const cat = '#ffa938',
+    lineColor = '#b35c23';
+  const ear =
+    path('M-90-8Q-104-68-87-69Q-62-60-48-24Z', cat, lineColor, 3) +
+    path('M-86-22Q-91-50-85-56L-61-30Z', '#ff957b');
+  return g(
+    164,
+    142,
+    el(0, 110, 99, 12, '#526d7f30') +
+      ear +
+      g(0, 0, ear, 'scale(-1 1)') +
+      path('M-77-36C-117-11-114 81-76 100Q0 125 76 100C114 81 117-11 77-36Z', '#e38a28', lineColor, 3) +
+      el(0, 28, 104, 77, cat) +
+      el(0, -39, 79, 22, '#ffdd89', 'stroke="#bf7329" stroke-width="2"') +
+      el(0, -39, 67, 14, '#9a4b2b') +
+      el(0, -36, 59, 10, '#703c31') +
+      [-1, 1]
+        .map((d) =>
           g(
-            312,
-            43 + j * 123,
-            txt(170, 0, '第 ' + (j + 1) + ' 组', 20) +
-              rep(10, (i) => {
-                const n = history[j * 10 + i];
-                return rise(globe(23 + i * 34, 36, 14, n === undefined ? '#fff' : color(n)), i);
-              }) +
-              txt(
-                173,
-                78,
-                '红 ' +
-                  sum(history.slice(j * 10, j * 10 + 10)) +
-                  ' 次　蓝 ' +
-                  history.slice(j * 10, j * 10 + 10).filter((a) => !a).length +
-                  ' 次',
-                19,
-              ),
+            d * 43,
+            -7,
+            el(0, 0, 5, 7, '#502e35') +
+              dot(-1, -2, 2, 'white') +
+              el(16 * d, 5, 10, 6, '#ff8064') +
+              path(`M${33 * d} 4l${21 * d} -4M${33 * d} 10l${20 * d} 5`, 'none', lineColor, 3),
           ),
-        ) + endNote('每次摸完都放回　已摸 ' + history.length + ' 次', mint, 20)
+        )
+        .join('') +
+      path('M-11-7Q-7 1 0-7Q7 1 11-7', 'none', '#69332a', 3) +
+      path('M-6-13Q0-17 6-13L0-7Z', '#613630') +
+      rect(-68, 6, 136, 103, '#fff3cb', 40, 'stroke="#f2842a" stroke-width="3"') +
+      rep(4, (i) => globe(-30 + (i % 2) * 60, 32 + Math.floor(i / 2) * 48, 21, color(i < red))) +
+      [-1, 1]
+        .map((d) =>
+          g(
+            d * 74,
+            91,
+            el(0, 0, 21, 16, '#ffedc5', 'stroke="#c67a30" stroke-width="2"') +
+              path('M-6 7v7M6 7v7', 'none', '#e69654', 3),
+          ),
+        )
+        .join('') +
+      txt(0, 151, red + ' 红　' + (4 - red) + ' 蓝', 23),
+  );
+}
+function pouch(red, history = null, mark = -1) {
+  const color = (i) => (i ? paints[3] : paints[2]),
+    bag = luckyBag(red, color);
+  const draw = history && history.length < 20;
+  return (
+    (draw ? hit(0, 0, bag, '摸一个球，记录后放回', 'bag') : bag) +
+    (history
+      ? rep(2, (j) => {
+          const row = history.slice(j * 10, j * 10 + 10);
+          return g(
+            320,
+            39 + j * 126,
+            rect(-14, -27, 366, 117, '#ffffffbb', 16) +
+              txt(170, 0, '第 ' + (j + 1) + ' 组', 21) +
+              rep(10, (i) => {
+                const x = 17 + i * 34;
+                return i >= row.length
+                  ? dot(x, 34, 13, '#e7f2f6', 'stroke="#9dbdcd" stroke-width="1.8" ' + dash)
+                  : arrival('draw' + (j * 10 + i), globe(x, 34, 14, color(row[i])), i * 34);
+              }) +
+              txt(170, 75, '红 ' + sum(row) + ' 次　蓝 ' + (row.length - sum(row)) + ' 次', 20),
+          );
+        }) + endNote('每次摸完都放回　已摸 ' + history.length + ' 次', mint, 20)
       : badge(
           490,
           145,
@@ -477,7 +532,7 @@ function forecast(red) {
   return task(
     '预测',
     '任摸 1 个，哪种颜色更可能？',
-    ([v]) => pouch(red, [], v),
+    ([v]) => pouch(red, null, v),
     [O('预测', ['红球', '蓝球', '一样可能'], result)],
     '每个球被摸到的机会相同。比一比两种球的个数。',
     red === 2
@@ -516,7 +571,10 @@ lesson('D06', '先根据球的个数预测，再用有放回的试验比较两�
       ([v]) =>
         `两组分别摸到红球 ${sum(v.slice(0, 10))} 次和 ${sum(v.slice(10))} 次。` +
         (red === 4 ? '全是红球，次数一定相同。' : '每次摸到红球的机会不变，两组次数可能不同。'),
-      { check: ([v, w]) => v.length === 20 && w === answer },
+      {
+        cue: ([v]) => (v.length < 20 ? '点猫咪摸球' : '比一比两组记录'),
+        check: ([v, w]) => v.length === 20 && w === answer,
+      },
     ),
     task(
       '换一袋球',

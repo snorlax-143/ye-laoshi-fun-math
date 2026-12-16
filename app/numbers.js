@@ -1,22 +1,40 @@
 /* 数与代数 · 用同一组物件看见数和运算 */
 function lamps(n, v, one = false) {
+  const beam = `<defs>${grad('twilight', ['#214b87', '#527dc4', '#71c3ec'])}
+    <radialGradient id="shine"><stop stop-color="#fff798"/><stop offset="1" stop-color="#ffe75f" stop-opacity="0"/></radialGradient></defs>`;
   return (
-    line(45, 148, 675, 148, '#927455', 5) +
+    beam +
+    rect(8, 56, 704, 199, 'url(#twilight)', 25) +
+    cloud(30, 251, 0.63, '#ffffff45') +
+    cloud(657, 247, 0.57, '#ffffff45') +
+    path('M12 73Q358 115 708 73', 'none', '#16335b', 4) +
     rep(n, (i) => {
       const x = 360 + (i - (n - 1) / 2) * 68,
-        on = one ? v === i + 1 : (v >> i) & 1;
+        on = one ? v === i + 1 : (v >> i) & 1,
+        top = 94 - 21 * ((x - 360) / 348) ** 2;
+      const bulb = on
+        ? arrival(
+            'light' + i,
+            dot(0, 0, 48, 'url(#shine)') +
+              star(0, 0, 24) +
+              el(-7, 1, 2.2, 3, ink) +
+              el(7, 1, 2.2, 3, ink) +
+              path('M-3 6Q0 10 3 6', 'none', ink, 2),
+          )
+        : dot(0, 0, 24, '#9cccec', 'stroke="#c9ebff" stroke-width="3"') +
+          path('M-16-5Q-15-13-7-16', 'none', 'white', 4) +
+          path('M-10 1q3 4 6 0M4 1q3 4 6 0', 'none', '#366294', 2.4);
       return hit(
         0,
         one ? i + 1 : i,
         g(
           x,
-          145,
-          (on
-            ? dot(0, 0, 33, '#ffda5950') + star(0, 0, 23)
-            : dot(0, 0, 23, '#93b4c4') + dot(-6, -8, 6, '#cce3ed')) +
-            rect(-11, 24, 22, 10, ink, 4) +
-            (one || !on ? '' : txt(0, 73, bits(v & ((1 << (i + 1)) - 1)), 20, mint)) +
-            rect(-30, -33, 60, 90, 'transparent'),
+          149,
+          line(0, top - 149, 0, -24, '#16335b', 3) +
+            rect(-10, -32, 20, 11, on ? '#ffa726' : '#30578b', 4) +
+            bulb +
+            (one || !on ? '' : txt(0, 74, bits(v & ((1 << (i + 1)) - 1)), 25, 'white')) +
+            rect(-33, -42, 66, 103, 'transparent'),
         ),
         '左起第 ' + (i + 1) + ' 盏',
       );
@@ -97,7 +115,11 @@ lesson(
         ([v]) => {
           const chips = [0, 0, 0, 0];
           chips[v < 0 ? pos : v] = v < 0 ? units * 10 : units;
-          return placeBoard(chips) + endNote(v < 0 ? `${units * 10} 个${unit(pos)}` : `${units} 个${unit(v)}`);
+          return (
+            placeBoard(chips) +
+            rep(4, (j) => hit(0, j, rect(69 + 150 * j, 58, 132, 190, 'transparent'), '换到' + places[j] + '位')) +
+            endNote(v < 0 ? `${units * 10} 个${unit(pos)}` : `${units} 个${unit(v)}`)
+          );
         },
         [
           O(
@@ -108,19 +130,38 @@ lesson(
         ],
         '左边相邻的一位，单位大 10 倍。',
         `${units * 10} 个${unit(pos)}＝${units} 个${places[target]}。`,
+        { cue: '点要换到的数位' },
       ),
       task(
         '空位留给零',
         `摆出 ${thousand} 个千、${tens} 个十。`,
-        ([x, y]) => placeBoard([x, 0, y, 0]) + endNote(x * 1000 + y * 10),
+        ([x, y]) =>
+          placeBoard([x, 0, y, 0]) +
+          endNote(x * 1000 + y * 10) +
+          [x, y]
+            .map((v, j) =>
+              v === 9
+                ? ''
+                : hit(
+                    j,
+                    v + 1,
+                    rect(69 + 300 * j, 58, 132, 190, '#00b08009', 9, 'stroke="#36ad90" stroke-width="3" ' + dash),
+                    (j ? '十' : '千') + '位加一',
+                    'digit' + j,
+                  ),
+            )
+            .join(''),
         [K('千位', 0, 9, thousand), K('十位', 0, 9, tens)],
         '百位和个位用 0 占位。',
         `${thousand}000＋${tens}0＝${thousand * 1000 + tens * 10}。`,
+        { cue: '点数位，添一颗' },
       ),
       task(
         '比大小',
         '选出更大的数。',
-        ([v]) => table(places, [vals, others], { y: 62, h: 63, focus: v + 1 }),
+        ([v]) =>
+          table(places, [vals, others], { y: 62, h: 63, focus: v + 1 }) +
+          rep(2, (j) => hit(0, j, rect(52, 125 + j * 63, 616, 60, 'transparent'), [a, b][j])),
         [O('较大的数', [a, b], +(b > a))],
         '从千位开始比。',
         `千位相同，再比百位。${Math.max(a, b)} ＞ ${Math.min(a, b)}。`,
@@ -189,7 +230,7 @@ lesson(
         [K('新捆', 0, 1, 1, 0, ' 捆'), K('合计', tens * 10, tens * 10 + 19, a + b, (tens + 1) * 10, ' 根')],
         ([v]) => (v ? '每捆 10 根，再加散棒。' : '10 根换成 1 捆。'),
         `${ones} 个一换成 1 个十和 ${ones - 10} 个一，${op}＝${a + b}。`,
-        { tens, zones: [zone(0, 30, 58, 660, 201, (x) => (x > 347 ? 1 : 0), 'tap')] },
+        { tens, cue: '点散棒捆成十', zones: [zone(0, 30, 58, 660, 201, (x) => (x > 347 ? 1 : 0), 'tap')] },
       ),
       task(
         '退一当十',
@@ -219,26 +260,91 @@ lesson(
     ];
   },
 );
-function dishes(n, m) {
-  const dx = Math.min(174, 620 / n),
-    u = Math.min(1, dx / 152);
-  return rep(n, (i) =>
-    g(
-      360 + dx * (i - (n - 1) / 2),
-      150,
-      el(0, 5, 73 * u, 76 * u, '#b6dcdc') +
-        el(0, 0, 73 * u, 76 * u, 'white') +
-        el(0, 0, 62 * u, 65 * u, '#ebf8fb') +
+// 餐厅里的点心按轮次变色。每个餐盘里同色的点心来自同一轮。
+function cake(i) {
+  const cream = ['#ff838a', '#ffd14b', '#b89aff', '#6bdaaf', '#ffad58', '#7ad2f7'][i];
+  return (
+    el(0, 12, 14, 4, '#72543532') +
+    path('M-14-1L-10 12Q0 16 10 12L14-1Z', '#df873c', '#ac522b', 1.5) +
+    path('M-7 2L-5 10M0 3V11M7 2L5 10', 'none', '#ffe494', 2.6) +
+    path('M-15-2Q-15-12-5-11Q-2-18 6-11Q14-10 15-2Q12 5 6 1Q0 7-6 1Q-11 5-15-2', cream, '#b75844', 1.5) +
+    path('M-10-5Q-9-9-5-8', 'none', '#fff9da', 2.6) +
+    dot(1, -12, 4, '#d93e52') +
+    dot(0, -13, 1.4, 'white')
+  );
+}
+function dishes(n, m, per, total, solved) {
+  const left = total - n * m,
+    extra = !per && n < 7 && !solved;
+  const width = extra ? 535 : 660,
+    dx = Math.min(173, width / n),
+    u = Math.min(1, dx / 161);
+  const guests = ['G', 'N', 'D', 'P', 'N', 'G', 'D'];
+  const cloth =
+    rect(10, 116, 700, 141, '#d97750', 22) +
+    rect(10, 110, 700, 141, '#ffd595', 22) +
+    rect(10, 117, 700, 124, '#ffeac4', 17) +
+    rep(17, (i) => rect(29 + 40 * i, 117, 17, 124, '#ffc69073', 2)) +
+    rep(3, (i) => rect(10, 131 + 39 * i, 700, 16, '#ffac7050', 2));
+  const plates = rep(n, (i) => {
+    const type = guests[i],
+      tint = friends[type].tint;
+    const plate =
+      el(0, 7, 74, 69, '#9d58395e') +
+      el(0, 4, 74, 69, '#9fcfda') +
+      el(0, 0, 74, 69, 'white') +
+      el(0, 0, 66, 61, tint) +
+      el(0, 0, 59, 55, '#fffdfa') +
+      (!m
+        ? plusSpot(0, 0, 26)
+        : dots(m, 2, -20, (-(Math.ceil(m / 2) - 1) * 34) / 2, 40, 34, (x, y, j) =>
+            movable(
+              'cake' + i + '-' + j,
+              m % 2 && j === m - 1 ? 0 : x,
+              y,
+              arrival('cake' + i + '-' + j, cake(j), per ? i * 42 : j * 28),
+            ),
+          ));
+    const meal = movable(
+      'guest' + i,
+      (extra ? 305 : 360) + dx * (i - (n - 1) / 2),
+      173,
+      g(
+        0,
+        -(73 * u + 18),
+        friendHead(type, solved ? 'solved' : 'play'),
+        'scale(' + Math.min(0.76, u * 0.93) + ')',
+      ) +
+        g(0, 0, plate, 'scale(' + u + ')') +
+        badge(0, 94, '第' + (i + 1) + '桌', ink, 18, 78),
+    );
+    if (solved) return meal;
+    if (per && m < 6) return hit(0, m + 1, meal, '从第' + (i + 1) + '桌开始，每桌加一个点心', 'plate' + i);
+    if (!per && n > 1) return hit(0, n - 1, meal, '收起第' + (i + 1) + '桌', 'plate' + i);
+    return meal;
+  });
+  const addTable = extra
+    ? hit(
+        0,
+        n + 1,
         g(
-          0,
-          0,
-          dots(m, 2, -19, -(Math.ceil(m / 2) - 1) * 18, 38, 36, (x, y, j) =>
-            rise(berry(x, y, 1.25, j % 2 ? 0 : 3), j),
-          ),
-          'scale(' + u + ')',
-        ) +
-        txt(0, 112, '第 ' + (i + 1) + ' 桌', 19),
-    ),
+          637,
+          169,
+          el(0, 4, 56, 56, '#b4734233') +
+            dot(0, 0, 55, '#ffffffed', 'stroke="#378e7c" stroke-width="3" ' + dash) +
+            plusSpot(0, 0, 28) +
+            badge(0, 97, '加桌', mint, 18, 75),
+        ),
+        '再摆一桌',
+        'addTable',
+      )
+    : '';
+  return (
+    cloth +
+    plates +
+    addTable +
+    badge(251, 314, `${n} × ${m} ＝ ${n * m}`, ink, 26, 228) +
+    badge(491, 314, (left < 0 ? '多摆 ' : '还剩 ') + Math.abs(left) + ' 个', left < 0 ? coral : mint, 23, 162)
   );
 }
 
@@ -248,13 +354,12 @@ function serve(tables, each, kind) {
   return task(
     ['每桌一样多', '够坐几桌', '宴会新订单'][kind],
     per ? `${n} 个点心平均分给 ${tables} 桌，每桌几个？` : `${n} 个点心，每桌 ${each} 个，能摆几桌？`,
-    ([v]) =>
-      dishes(per ? tables : v, per ? v : each) +
-      endNote(`${per ? tables : v} × ${per ? v : each} ＝ ${v * (per ? tables : each)}`),
+    ([v], solved) => dishes(per ? tables : v, per ? v : each, per, n, solved),
     [per ? K('每桌', 0, 6, each, 0, ' 个') : K('桌数', 1, 7, tables, 1, ' 桌')],
     per ? `每轮给 ${tables} 桌各添 1 个。` : `每 ${each} 个围成一桌。`,
     per ? `${n}÷${tables}＝${each}，每桌 ${each} 个。` : `${n}÷${each}＝${tables}，共 ${tables} 桌。`,
     {
+      cue: per ? '点餐盘，每桌加一个' : '点加号摆桌，点盘收桌',
       error: ([v]) => {
         const left = n - v * (per ? tables : each);
         return left > 0 ? `还有 ${left} 个没摆。` : `多摆了 ${-left} 个。`;
@@ -293,15 +398,22 @@ function crates(count, cols, rows) {
       rep(rows * cols, (i) => {
         const x = (i % cols) * size,
           y = Math.floor(i / cols) * size;
-        return g(
-          x + 3,
-          y + 3,
-          i < count
-            ? rise(
-                plank(0, 0, size - 6, size - 9, leaf, 5) + rect(size * 0.38, 1, size * 0.14, 11, '#ffe07a', 1),
-                i % cols,
-              )
-            : rect(0, 0, size - 6, size - 9, '#fff9', 5, 'stroke="#7aafaa" stroke-width="2" ' + dash),
+        return hit(
+          0,
+          i < count ? i : i + 1,
+          g(
+            x + 3,
+            y + 3,
+            i < count
+              ? arrival(
+                  'box' + i,
+                  plank(0, 0, size - 6, size - 9, leaf, 5) + rect(size * 0.38, 1, size * 0.14, 11, '#ffe07a', 1),
+                  (i % cols) * 48,
+                )
+              : rect(0, 0, size - 6, size - 9, '#fff9', 5, 'stroke="#7aafaa" stroke-width="2" ' + dash),
+          ),
+          i < count ? '从第' + (i + 1) + '箱起卸下' : '装到第' + (i + 1) + '箱',
+          'box' + i,
         );
       }),
     ) + endNote(count + ' 箱', mint)
@@ -332,6 +444,7 @@ lesson(
       [K('箱数', 0, rows * cols, rows * cols, 0, ' 箱')],
       `每排都要装满 ${cols} 箱。`,
       `${rows}×${cols}＝${rows * cols} 箱。`,
+      { cue: '点空位，装到这里' },
     ),
     task(
       '找规律',
@@ -361,7 +474,19 @@ function roundNumber(n, start, end, name, place) {
       topNote('中点是 ' + middle) +
       ticks(start, end, (end - start) / 10, 78, 165, 564, String, 5) +
       pointer('p', 78 + ((n - start) * 564) / (end - start), 165, n) +
-      (v < 0 ? '' : rise(star(78 + 564 * v, 237, 19))) +
+      rep(2, (j) =>
+        hit(
+          0,
+          j,
+          g(
+            78 + 564 * j,
+            236,
+            (v === j ? rise(star(0, 0, 19)) : dot(0, 0, 15, '#fff', 'stroke="#33a98a" stroke-width="3" ' + dash)) +
+              rect(-69, -93, 138, 119, 'transparent'),
+          ),
+          [start, end][j],
+        ),
+      ) +
       endNote('距左端 ' + (n - start) + '　　 距右端 ' + (end - n), mint, 23),
     [O('近似数', [start, end], +(n >= middle))],
     '先看中点，正好在中点时向较大的整' + place.replace('位', '') + '数取近似值。',
@@ -372,6 +497,7 @@ function roundNumber(n, start, end, name, place) {
       '得到 ' +
       (n >= middle ? end : start) +
       '。',
+    { cue: '点数线的左端或右端' },
   );
 }
 
@@ -406,16 +532,25 @@ function shipment(n, m, extra = false) {
     ([v]) =>
       topNote('仓库有 ' + n + ' 件 · 已用 ' + v + ' 箱') +
       dots(v, 8, 65, 68, 84, 91, (x, y, i) =>
-        rise(
-          g(
-            x,
-            y,
-            plank(-27, 0, 65, 73, '#eaa457', 8) +
-              dots(clamp(n - i * m, 0, m), 3, -13, 19, 19, 18, (x, y) => berry(x, y, 0.61, 2)),
+        hit(
+          0,
+          v - 1,
+          arrival(
+            'packed' + i,
+            g(
+              x,
+              y,
+              plank(-27, 0, 65, 73, '#eaa457', 8) +
+                dots(clamp(n - i * m, 0, m), 3, -13, 19, 19, 18, (x, y) => berry(x, y, 0.61, 2)),
+            ),
           ),
-          i,
+          '收起一箱',
+          'packed' + i,
         ),
       ) +
+      (v < q + 2
+        ? hit(0, v + 1, plusSpot(70 + (v % 8) * 84, 104 + Math.floor(v / 8) * 91, 30), '再装一箱', 'pack')
+        : '') +
       endNote('未装 ' + Math.max(n - v * m, 0) + ' 件　　空位 ' + Math.max(v * m - n, 0) + ' 个'),
     [K('装箱数', 0, q + 2, q + (extra && r ? 1 : 0), q - 3, ' 箱')],
     ([v]) =>
@@ -430,6 +565,7 @@ function shipment(n, m, extra = false) {
       (extra
         ? '最后 ' + r + ' 件也要装箱，至少需要 ' + (q + 1) + ' 箱。'
         : '装满 ' + q + ' 箱，剩下的件数要小于 ' + m + '。'),
+    { cue: '点加号装箱，点箱子收回' },
   );
 }
 
@@ -482,23 +618,39 @@ lesson(
         return task(
           type ? '只添一次' : '每盘都加',
           `${rows} 盘糖，每盘 ${base} 个，${type ? '一共' : '每盘'}再添 ${add} 个。选算式。`,
-          ([v]) => orderScene(v < 0 ? v : +(opts[v] === once), rows, base, add),
+          ([v]) =>
+            hit(
+              0,
+              (v + 1) % 2,
+              orderScene(v < 0 ? v : +(opts[v] === once), rows, base, add) + rect(90, 23, 540, 248, 'transparent'),
+              '切换加糖方式',
+              'candy',
+            ),
           [O('算式', opts, opts.indexOf(type ? once : each))],
           type ? '黄糖只能有一组。' : '每一排都应有黄糖。',
           type ? `${once}＝${rows * base + add}，只添一次。` : `${each}＝${rows * (base + add)}，先算一盘。`,
+          { cue: '点糖盘，换个添法' },
         );
       })
       .concat(
         task(
           '新订单',
           `${n} 盒，每盒 ${base} 个蓝糖和 ${add} 个黄糖，共几个？`,
-          ([a]) => orderScene(a, n, base, add),
+          ([a]) =>
+            hit(
+              0,
+              (a + 1) % 2,
+              orderScene(a, n, base, add) + rect(90, 42, 540, 202, 'transparent'),
+              '切换加糖方式',
+              'candy',
+            ),
           [
             O('加黄糖', ['每盒都加', '只加一次'], 0),
             K('总数', n * base, n * (base + add) + 3, n * (base + add), n * base, ' 个'),
           ],
           '先算一盒，再乘盒数。',
           `${n}×(${base}＋${add})＝${n * (base + add)} 个。`,
+          { cue: '点糖盘，换个添法' },
         ),
       );
   },
@@ -546,7 +698,7 @@ lesson(
         [K('绿色', cut - 5, n - 1, cut, cut - 3, ' 列')],
         `左侧留 ${cut} 列。`,
         `${cut}×${m}＋${rest}×${m}＝${n * m}。`,
-        { zones: [zone(0, 54, 62, 612, 193, (x) => (x - 360) / s + n / 2)] },
+        { cue: '点方格，分两块', zones: [zone(0, 54, 62, 612, 193, (x) => (x - 360) / s + n / 2)] },
       ),
       task(
         '数黄格',
@@ -586,7 +738,7 @@ lesson(
       [K('涂色', 0, 10, a, 0, ' 格')],
       '1 格是 1/10。',
       `${a}/10＝0.${a}。`,
-      { zones: [zone(0, 60, 70, 597, 76, (x) => (x - 72) / 57.6)] },
+      { cue: '点纸带涂色', zones: [zone(0, 60, 70, 597, 76, (x) => (x - 72) / 57.6)] },
     ),
     task(
       '比一比',
@@ -689,6 +841,10 @@ function market(price, count, field) {
             i,
           ),
         ) +
+        (field === 1 && v < count + 3 ? hit(0, v + 1, plusSpot(660, 213, 26), '添一本书', 'addBook') : '') +
+        (field === 1 && v > Math.max(1, count - 6)
+          ? hit(0, v - 1, rect(360 - b[1] * 26.5, 178, b[1] * 53, 72, 'transparent'), '收回一本书', 'returnBook')
+          : '') +
         endNote('核账　' + b[0] + ' × ' + b[1] + ' ＝ ' + b[0] * b[1] + ' 元')
       );
     },
@@ -701,6 +857,7 @@ function market(price, count, field) {
       ' ＝ ' +
       a[2] +
       ' 元。',
+    { cue: field === 1 ? '点加号添书，点书收回' : '' },
   );
 }
 
@@ -970,7 +1127,10 @@ lesson(
               ? '还有空隙，黄条向左移。'
               : '两条重叠了，黄条向右移。',
         `${left}＋${right}＝${total} 格，每格 1/${n}。和是 ${total}/${n}。`,
-        { zones: [zone(0, 98, 65, 602, 80, (x) => ((x - 118) * n) / 560 - right / 2), band(n, 179, 1)] },
+        {
+          cue: '拖黄条，再点下方纸带',
+          zones: [zone(0, 98, 65, 602, 80, (x) => ((x - 118) * n) / 560 - right / 2), band(n, 179, 1)],
+        },
       ),
       task(
         '剪去一段',
@@ -984,7 +1144,10 @@ lesson(
         [K('剪去', 0, len, cut, 0, ' 格'), K('剩下', 0, len, len - cut, len, ' 格')],
         ([v]) => (v === cut ? '剪对了。数剩下的蓝格。' : `${m} 格分成 ${f} 份，剪掉 ${e} 份。`),
         `${e}/${f}＝${cut}/${m}。差是 ${len - cut}/${m}。`,
-        { zones: [zone(0, 98, 70, 602, 80, (x) => len - ((x - 118) * m) / 560), band(m, 183, 1)] },
+        {
+          cue: '点上条剪，点下条涂',
+          zones: [zone(0, 98, 70, 602, 80, (x) => len - ((x - 118) * m) / 560), band(m, 183, 1)],
+        },
       ),
     ];
   },
@@ -1017,7 +1180,7 @@ lesson(
         [K('蓝框', 1, n, a, 1, ' 列')],
         `平均分成 ${n} 列，框 ${a} 列。`,
         `${a * m} 格占整板的 ${a}/${n}。`,
-        { zones: [zone(0, x, 61, n * s, m * s, (u) => Math.ceil((u - x) / s))] },
+        { cue: '点一列，拉开蓝框', zones: [zone(0, x, 61, n * s, m * s, (u) => Math.ceil((u - x) / s))] },
       ),
       task(
         '取其中几份',
@@ -1026,7 +1189,10 @@ lesson(
         [K('涂绿', 0, m, b, 0, ' 行')],
         `蓝框有 ${m} 行，涂 ${b} 行。`,
         `${a * b} 格占全板 ${fraction(a * b, n * m)}，这就是积。`,
-        { zones: [zone(0, x, 61, s * a, s * m, (u, y) => Math.ceil((y - 61) / s), 'ns')] },
+        {
+          cue: '点一行，涂成绿色',
+          zones: [zone(0, x, 61, s * a, s * m, (u, y) => Math.ceil((y - 61) / s), 'ns')],
+        },
       ),
       task(
         '能切几段',
@@ -1073,7 +1239,7 @@ lesson(
         [K('包数', 0, n / unit, n / unit, 0, ' 包')],
         `每 ${unit} 格是一包。`,
         `${n / 10} ÷ ${unit / 10}＝${n} ÷ ${unit}＝${n / unit}。`,
-        { zones: [zone(0, 96, 70, 530, 69, (x) => Math.ceil((x - 96) / (k * unit)))] },
+        { cue: '点纸带，选整包', zones: [zone(0, 96, 70, 530, 69, (x) => Math.ceil((x - 96) / (k * unit)))] },
       ),
       task(
         '换包装',
@@ -1092,22 +1258,35 @@ lesson(
     ];
   },
 );
-function houses(n) {
+function houses(n, count = null) {
   const s = Math.min(80, 590 / n);
-  return g(
+  const rod = (i, x, y, u, v, color) => {
+    const on = count === null || i <= count;
+    const stick =
+      line(x, y, u, v, on ? color : '#96b7bd', 7, on ? '' : dash) + dot(x, y, 5, sun) + dot(u, v, 5, sun);
+    return count === null
+      ? stick
+      : hit(0, i, stick + line(x, y, u, v, 'transparent', Math.min(37, s * 0.66)), '搭到第' + i + '根');
+  };
+  const row = g(
     360 - (s * n) / 2,
     170 - s / 2,
-    line(0, 0, 0, s, blue, 8) +
-      rep(n, (i) =>
-        rise(
-          g(
-            i * s,
-            0,
-            path(`M0 0H${s}V${s}H0`, 'none', i % 2 ? mint : coral, 7) + dot(0, 0, 5, sun) + dot(0, s, 5, sun),
-          ),
-          i,
-        ),
-      ),
+    rod(1, 0, 0, 0, s, sky) +
+      rep(n, (j) => {
+        const x = j * s,
+          first = 2 + 3 * j,
+          color = j % 2 ? mint : coral;
+        return (
+          rod(first, x, 0, x + s, 0, color) +
+          rod(first + 1, x + s, 0, x + s, s, color) +
+          rod(first + 2, x + s, s, x, s, color)
+        );
+      }),
+  );
+  if (count === null) return row;
+  const spare = count - (1 + 3 * n);
+  return (
+    row + (spare > 0 ? endNote('多出 ' + spare + ' 根', coral, 22) : endNote('已搭 ' + count + ' 根', mint, 22))
   );
 }
 
@@ -1127,10 +1306,11 @@ lesson(
       task(
         '排排屋',
         `搭 ${a} 个相连的正方形，用几根边杆？`,
-        () => houses(a),
-        [K('边杆', 1, 4 * a, 3 * a + 1, 3 * a - 1, ' 根')],
+        ([v]) => houses(a, v),
+        [K('边杆', 1, 4 * a, 3 * a + 1, 1, ' 根')],
         '共用的边只算一次。',
         `1＋${a}×3＝${3 * a + 1} 根。`,
+        { cue: '点虚线，搭到这里' },
       ),
       task(
         '找规律',
@@ -1155,12 +1335,40 @@ lesson(
     ];
   },
 );
+function paintJar(red, v, total) {
+  const n = red ? v : total - v,
+    tint = red ? '#ff7065' : '#4b89ee',
+    edge = red ? '#c94438' : '#295ba6';
+  const height = (n / total) * 111;
+  const jar = g(
+    red ? 94 : 626,
+    164,
+    el(0, 86, 55, 9, '#34516820') +
+      rect(-51, -50, 102, 134, '#faffff', 23, 'stroke="#85bfca" stroke-width="4"') +
+      (n
+        ? rect(-44, 74 - height, 88, height, tint, Math.min(14, height / 2)) +
+          el(0, 74 - height, 42, 6, red ? '#ffb5a3' : '#90c6ff')
+        : '') +
+      rect(-42, -69, 84, 23, edge, 8) +
+      rect(-42, -74, 84, 21, tint, 7) +
+      path('M-31-33V-8', 'none', '#dcfbff', 8) +
+      dot(-16, 24, 4, ink) +
+      dot(16, 24, 4, ink) +
+      path('M-7 30Q0 38 7 30', 'none', ink, 3) +
+      path('M-10-64H10M0-73V-55', 'none', 'white', 4),
+  );
+  return n === total
+    ? jar
+    : hit(0, red ? v + 1 : v - 1, jar, red ? '一滴蓝换成红' : '一滴红换成蓝', red ? 'redJar' : 'blueJar');
+}
 function ratio(a, b, total) {
   return task(
     total === 10 ? '颜色不变' : '按比分配',
     `共 ${total} 滴，调成红∶蓝＝${a}∶${b}。`,
     ([v]) =>
       topNote('红 ' + v + ' 滴　　 蓝 ' + (total - v) + ' 滴') +
+      paintJar(true, v, total) +
+      paintJar(false, v, total) +
       dots(total, a + b, 360 - (a + b - 1) * 24, 156 - (total / (a + b) - 1) * 21, 48, 42, (x, y, i) =>
         movable(
           'paint' + i,
@@ -1184,6 +1392,7 @@ function ratio(a, b, total) {
       ' 滴，蓝色有 ' +
       (total * b) / (a + b) +
       ' 滴。',
+    { cue: '点颜料瓶，换一滴' },
   );
 }
 
@@ -1220,10 +1429,40 @@ lesson(
     task(
       '固定单价',
       `每个 ${p} 元，${p * n} 元买几个？`,
-      ([v]) => coins(103, 121, v, p, 10, 57) + endNote(`${p} × ${v} ＝ ${p * v} 元`),
+      ([v]) =>
+        dots(10, 5, 170, 107, 95, 90, (x, y, i) =>
+          hit(
+            0,
+            i + 1,
+            g(
+              x,
+              y,
+              rect(
+                -41,
+                -36,
+                82,
+                75,
+                i < v ? '#e0faf1' : '#ffffff9c',
+                13,
+                'stroke="#69c9b2" stroke-width="2" ' + (i < v ? '' : dash),
+              ) +
+                (i < v
+                  ? arrival(
+                      'shop' + i,
+                      dot(0, 2, 26, '#3f91c1') +
+                        dot(0, 0, 26, '#80d2f0') +
+                        dot(0, 0, 21, '#e4faff') +
+                        txt(0, 8, p, 22),
+                    )
+                  : plusSpot(0, 0, 18)),
+            ),
+            '选到第' + (i + 1) + '个',
+          ),
+        ) + endNote(`${p} × ${v} ＝ ${p * v} 元`),
       [K('数量', 1, 10, n, 1, ' 个')],
       '总价除以单价。',
       `${p * n}÷${p}＝${n} 个。`,
+      { cue: '点格子，选到这里' },
     ),
     task(
       '找不变的数',

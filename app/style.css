@@ -116,8 +116,7 @@ nav a,
 .secondary,
 .stepper,
 .options,
-#actions,
-.touchLabel {
+#actions {
   display: flex;
   align-items: center;
 }
@@ -775,8 +774,7 @@ footer {
 .control {
   margin-bottom: 19px;
 }
-.control b,
-.touchLabel {
+.control b {
   font-size: 18px;
   display: flex;
   gap: 9px;
@@ -786,12 +784,6 @@ footer {
 .control b {
   color: #25292e;
 }
-.touchLabel {
-  font-weight: 700;
-  color: var(--teal);
-  padding-bottom: 20px;
-}
-
 .stepper {
   border: 1px solid #dce2e8;
   border-radius: 18px;
@@ -1151,10 +1143,6 @@ dialog .primary {
     min-width: 225px;
     margin-bottom: 9px;
   }
-  .touchLabel {
-    margin: 0;
-    padding: 0;
-  }
   .control b {
     margin-bottom: 6px;
   }
@@ -1425,8 +1413,7 @@ dialog .primary {
   .control {
     min-width: 142px;
   }
-  .control b,
-  .touchLabel {
+  .control b {
     font-size: 15px;
   }
 
@@ -1610,5 +1597,359 @@ dialog .primary {
   }
   .control {
     flex-basis: 100%;
+  }
+}
+
+/* 与本关作答一起变化的小花园 */
+.welcomeButtons,
+.friends,
+.cue {
+  display: flex;
+  align-items: center;
+}
+.welcomeButtons {
+  gap: 15px;
+}
+.pickFriend {
+  padding: 3px 16px 3px 11px;
+  height: 48px;
+  gap: 0;
+  border-radius: 30px;
+  background: #fffefa;
+  color: #166365;
+  box-shadow:
+    0 4px #92d7c9,
+    0 6px 12px #19756826;
+}
+.pickFriend svg {
+  width: 37px;
+  transform: translateY(-4px);
+}
+.pickFriend svg + svg {
+  margin-left: -11px;
+}
+.pickFriend span {
+  margin-left: 6px;
+}
+.pickFriend:hover {
+  transform: translateY(-2px);
+}
+.friends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 22px 0 17px;
+}
+.portrait {
+  flex-direction: column;
+  background: var(--pastel);
+  border-radius: 21px;
+  border: 3px solid transparent;
+  position: relative;
+  padding: 0 3px 13px;
+}
+.portrait svg:first-child {
+  width: min(90px, 20vw);
+  transform-origin: bottom;
+  transition: transform 0.3s ease;
+}
+.portrait:hover svg:first-child {
+  transform: translateY(-3px) rotate(-7deg);
+}
+.portrait svg:last-child {
+  display: none;
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  border-radius: 50%;
+  color: white;
+  background: var(--teal);
+  padding: 3px;
+  width: 23px;
+  height: 23px;
+}
+.portrait[aria-pressed='true'] {
+  border-color: var(--teal);
+}
+.portrait[aria-pressed='true'] svg:last-child {
+  display: block;
+}
+.autoFriend {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 16px;
+  background: #f3f7f7;
+}
+.autoFriend[aria-pressed='true'] {
+  color: var(--teal);
+  background: #dbf7ed;
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+.partner {
+  align-self: center;
+  position: relative;
+  border-radius: 24px;
+  flex-direction: column;
+  width: 100%;
+  gap: 2px;
+  margin: 0 0 21px;
+}
+.partnerArt {
+  width: 100%;
+  max-width: 304px;
+  overflow: visible;
+}
+.cue {
+  gap: 7px;
+  padding: 6px 14px;
+  color: #087760;
+  background: #e0f8ef;
+  border-radius: 18px;
+  font-size: 15px;
+  max-width: 100%;
+  justify-content: center;
+}
+.partner:hover .cue {
+  background: #c7f5e5;
+}
+.partner[data-mood='solved'] .cue {
+  background: #fff1c5;
+  color: #98530b;
+}
+.partner .animal,
+.partner .face,
+.partner .eyes,
+.partner .mouth,
+.bloom {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.partner .face {
+  transform-origin: center bottom;
+  transition: transform 0.25s ease;
+}
+.partner:hover .face,
+.partner[data-mood='hint'] .face {
+  transform: rotate(-6deg);
+}
+.partner[data-mood='miss'] .face {
+  transform: rotate(7deg);
+}
+.partner .pupil {
+  transform: var(--look, none);
+  transition: transform 0.2s ease-out;
+}
+.partner .eyes {
+  animation: blink 5.4s ease-in-out infinite;
+}
+.partner.speaking .mouth {
+  animation: talk 0.31s ease-in-out infinite alternate;
+}
+.bee {
+  animation: flit 2.7s ease-in-out infinite;
+}
+.partner[data-mood='solved'] .bloom.current {
+  animation: flowerOpen 0.55s cubic-bezier(0.16, 0.82, 0.36, 1.45) both;
+}
+.hiFive {
+  position: absolute;
+  top: 10%;
+  left: 68%;
+  color: #ec5853;
+  animation: highFive 0.85s both;
+  pointer-events: none;
+}
+@keyframes blink {
+  0%,
+  44%,
+  48%,
+  100% {
+    transform: scaleY(1);
+  }
+  46% {
+    transform: scaleY(0.09);
+  }
+}
+@keyframes talk {
+  from {
+    transform: scale(1.08, 0.64);
+  }
+  to {
+    transform: scale(0.94, 1.24);
+  }
+}
+@keyframes flit {
+  50% {
+    transform: translate(5px, -5px) rotate(9deg);
+  }
+}
+@keyframes flowerOpen {
+  from {
+    transform: translateY(8px) scale(0.2);
+  }
+}
+@keyframes highFive {
+  0% {
+    transform: scale(0.5);
+  }
+  50% {
+    transform: translateY(-20px) rotate(17deg);
+  }
+  100% {
+    transform: translateY(-38px);
+    opacity: 0;
+  }
+}
+@media (min-width: 951px) {
+  .workbench:has(#controls .control:nth-child(2)) .partnerArt,
+  .workbench:has(#feedback.miss, #feedback.hint) .partnerArt {
+    max-width: 221px;
+  }
+  .workbench:has(#controls .control:nth-child(3)) .partnerArt {
+    max-width: 160px;
+  }
+  .workbench:has(#controls .control:nth-child(2)) .partner {
+    margin-bottom: 12px;
+  }
+  .stage {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}
+@media (max-width: 950px) {
+  .partner {
+    flex-direction: row;
+    margin-bottom: 10px;
+    gap: 16px;
+  }
+  .partnerArt {
+    width: 144px;
+  }
+  .cue {
+    position: relative;
+    font-size: 16px;
+    background: white;
+    box-shadow: 0 2px 8px #114d6514;
+  }
+  .cue:before {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    left: -5px;
+    top: calc(50% - 7px);
+    background: inherit;
+    transform: rotate(45deg);
+  }
+  .hiFive {
+    left: 35%;
+  }
+}
+@media (max-width: 660px) {
+  .welcomeButtons {
+    gap: 9px;
+  }
+  .pickFriend {
+    padding: 1px 7px;
+    height: 36px;
+  }
+  .pickFriend svg {
+    width: 30px;
+  }
+  .pickFriend span {
+    display: none;
+  }
+  .partner {
+    gap: 10px;
+    margin: -8px 0 6px;
+  }
+  .partnerArt {
+    width: 38%;
+    max-width: 124px;
+  }
+  .cue {
+    padding: 7px 9px;
+    font-size: 14px;
+  }
+  .cue svg {
+    width: 18px;
+  }
+}
+@media (max-width: 365px) {
+  .pickFriend {
+    padding-inline: 4px;
+  }
+  .start {
+    padding-inline: 11px;
+  }
+  .partnerArt {
+    width: 35%;
+  }
+  .cue {
+    font-size: 13px;
+    gap: 4px;
+  }
+}
+
+[data-arrive] {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+.tapSpark {
+  position: absolute;
+  margin: -36px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.stack {
+  touch-action: none;
+  cursor: grab;
+}
+.stack[aria-pressed='true'] {
+  cursor: grabbing;
+}
+.stack[aria-pressed='true'] .tray {
+  fill: #ffeab7;
+  stroke: #e89527;
+  stroke-width: 4px;
+}
+.stack:focus-visible .tray {
+  stroke: #2874db;
+  stroke-width: 3px;
+}
+
+.trail {
+  stroke-dasharray: 1;
+  animation: drawTrail 0.65s ease-out;
+}
+@keyframes drawTrail {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.chipButtons .options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+@media (min-width: 352px) and (max-width: 380px) {
+  #controls:has(.control + .control):not(:has(.options)) .control {
+    flex-basis: 0;
+  }
+  #controls:has(.control + .control):not(:has(.options)) .stepper output {
+    font-size: 16px;
+  }
+}
+@media (max-width: 660px) {
+  .partnerArt {
+    max-width: 116px;
+  }
+  .stage h2 {
+    letter-spacing: -0.2px;
+  }
+  .control b {
+    margin-bottom: 4px;
   }
 }

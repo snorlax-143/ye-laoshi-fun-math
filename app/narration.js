@@ -14,6 +14,7 @@ function readButton(target) {
 }
 
 function markReading(target, active) {
+  document.getElementById('partner')?.classList.toggle('speaking', active && target !== 'award');
   const node = document.querySelector('[data-do="read/' + target + '"]');
   if (!node) return;
   const label = active ? '停止朗读' : target === 'prompt' ? '朗读题目' : '朗读讲解';
