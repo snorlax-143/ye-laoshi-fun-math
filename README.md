@@ -1,6 +1,6 @@
 # 叶老师趣味数学 · 数学探险岛
 
-[在线打开数学探险岛](https://snorlax-143.github.io/ye-laoshi-fun-math-pages/)。网页版首次打开只加载游戏，进入题目时按需加载录音。
+[在线打开数学探险岛](https://snorlax-143.github.io/ye-laoshi-fun-math/)。网页版首次打开只加载游戏，进入题目时按需加载录音。
 
 双击 [index.html](index.html) 打开游戏大厅。这个入口需要和 `app` 文件夹放在一起。带去教室时，可以只复制打包后的 [叶老师趣味数学.html](dist/叶老师趣味数学.html)。两种入口都可以离线运行，建议使用新版 Chrome 或 Edge。
 
@@ -92,7 +92,9 @@ node tools/browser-check.cjs
 
 ### 发布网页版
 
-源码仓库保持私有。[Pages 发布仓库](https://github.com/snorlax-143/ye-laoshi-fun-math-pages) 的 `main` 分支根目录托管静态站点。两边独立更新。
+本仓库同时托管源码和 [GitHub Pages 网站](https://snorlax-143.github.io/ye-laoshi-fun-math/)。推送到 `main` 后，[发布工作流](.github/workflows/pages.yml) 自动打包、检查题目并部署 `dist/pages/`。也可以在 GitHub 的 [Actions 页面](https://github.com/snorlax-143/ye-laoshi-fun-math/actions/workflows/pages.yml) 手动重新发布。
+
+本地预览和检查网页版可使用以下命令。
 
 ```powershell
 npm install --no-save --no-package-lock esbuild@0.25.12 playwright-core@1.55.0
@@ -100,7 +102,7 @@ node tools/build.cjs --pages
 node tools/play-check.cjs dist/pages/index.html
 ```
 
-该命令保留离线单文件，同时生成 `dist/pages/`。将其中的 `index.html`、`.nojekyll` 和 `app/voice/` 同步到发布仓库，提交并推送后由 GitHub Pages 发布。首页内含压缩后的脚本和样式，音频按需加载。课程资料、设计稿、开发工具和模型文件留在站点之外。
+打包同时生成离线单文件和网页版。网页只部署打包好的首页和语音资源。课程资料、设计稿和开发工具可以在公开仓库中查看。请将本地凭据、语音模型和参考音频保存在仓库之外。
 
 ### 更新录音
 
