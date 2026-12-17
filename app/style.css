@@ -497,6 +497,38 @@ footer {
   font-size: 14px;
   color: var(--muted);
 }
+#review a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid #ccebe0;
+  border-radius: 16px;
+  color: #086d58;
+  background: #ecfbf2;
+}
+#review a:hover {
+  background: #dcf7e8;
+}
+#review a > span {
+  font-size: 15px;
+  color: #3b645f;
+  min-width: 0;
+}
+#review b {
+  white-space: nowrap;
+}
+#review a > svg:last-child {
+  margin-left: auto;
+}
+.reviewing .levelNav {
+  display: none;
+}
+.reviewing #questions > span {
+  display: inline;
+  font-size: 14px;
+}
 .empty {
   grid-column: 1/-1;
   padding: 70px 0;
@@ -763,6 +795,33 @@ footer {
   justify-content: space-between;
   margin-top: 10px;
 }
+.replaying :is(#questions, .playTools, #actions, #feedback, .guideMark) {
+  display: none;
+}
+.replayTools {
+  width: 100%;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: #185b58;
+}
+.replayTools output {
+  margin-inline: auto;
+}
+.replayTools .tool {
+  border-radius: 12px;
+  background: #e4f6f1;
+  color: #08735d;
+}
+.replayTools [data-do='playFrames'] {
+  background: #087d65;
+  color: white;
+}
+.replayTools .tool:disabled {
+  opacity: 0.4;
+}
 .workbench {
   background: #f9fcfb;
   display: flex;
@@ -852,8 +911,14 @@ footer {
   margin: 4px 0 20px;
 }
 #feedback.miss {
-  background: #ffebe0;
-  color: #943e16;
+  color: #74450f;
+  background: #fff1cf;
+}
+#feedback.begin,
+#feedback.step,
+#feedback.exampleResult {
+  color: #23557e;
+  background: #e5f3ff;
 }
 #feedback.yes {
   color: #116550;
@@ -1802,7 +1867,7 @@ dialog .primary {
 }
 @media (min-width: 951px) {
   .workbench:has(#controls .control:nth-child(2)) .partnerArt,
-  .workbench:has(#feedback.miss, #feedback.hint) .partnerArt {
+  .workbench:has(#feedback:not(.rest, .yes, .exampleResult)) .partnerArt {
     max-width: 221px;
   }
   .workbench:has(#controls .control:nth-child(3)) .partnerArt {
@@ -1841,6 +1906,7 @@ dialog .primary {
     top: calc(50% - 7px);
     background: inherit;
     transform: rotate(45deg);
+    z-index: -1;
   }
   .hiFive {
     left: 35%;
@@ -1934,6 +2000,11 @@ dialog .primary {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
+/* 位置与上方的六幅点阵图一一对应。 */
+.factorButtons .options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 @media (min-width: 352px) and (max-width: 380px) {
   #controls:has(.control + .control):not(:has(.options)) .control {
     flex-basis: 0;
@@ -1951,5 +2022,687 @@ dialog .primary {
   }
   .control b {
     margin-bottom: 4px;
+  }
+}
+
+/* 实际核对过才会出现的勾。线索只标出需要看的教具或一组控件。 */
+.stepTag {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.48em;
+  height: 1.48em;
+  font:
+    800 14px/1 system-ui,
+    sans-serif;
+  border-radius: 50%;
+  color: #176f65;
+  background: #e0f5ee;
+}
+.cue .stepTag,
+.stepTag.confirmed {
+  background: #07846b;
+  color: white;
+}
+.control.confirmed b {
+  color: #06735d;
+}
+.game #controls .control.axis {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 100%;
+  flex-wrap: nowrap;
+}
+.axis b {
+  margin: 0;
+  gap: 4px;
+}
+.game .axis .options {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.axis .options button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 0;
+}
+.options button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.frame.guided:not(:has(.guideMark)),
+.control.guided .stepper {
+  outline: 2px solid #edb145;
+  outline-offset: 1px;
+}
+.control.guided .options {
+  border-radius: 12px;
+  outline: 2px dashed #e9b046;
+  outline-offset: 3px;
+}
+.control.guided b .stepTag {
+  background: #ffe8ac;
+  color: #75500f;
+}
+.partner[data-mood='demo'] .cue {
+  background: #e5f3ff;
+  color: #23557e;
+}
+.questionText h2:focus {
+  outline: none;
+}
+.toggleHint[aria-expanded='true'] {
+  color: #725116;
+  background: #fff7dd;
+  box-shadow: none;
+  border-color: #f1ddb1;
+}
+#actions button {
+  white-space: nowrap;
+}
+.reflect {
+  border-top: 1px dashed #abdcca;
+  padding-top: 12px;
+  margin-top: 12px;
+  font-size: 16px;
+}
+.reflect b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+}
+.explain {
+  align-items: center;
+}
+.explain > svg {
+  align-self: flex-start;
+}
+.samplePrompt,
+.sampleNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.65;
+}
+.samplePrompt {
+  font-size: 18px;
+  margin: 12px 0 14px;
+}
+.sample .readBtn {
+  margin-left: auto;
+}
+.sampleImage {
+  background: linear-gradient(#e8f9ff, #fcfff6 75%, #e5f6e0);
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  padding: 10px 0;
+}
+.sampleImage svg {
+  width: 100%;
+}
+.sampleNote {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #fff5d7;
+  color: #785013;
+}
+.sampleNote.method {
+  color: #214f7c;
+  background: #e9f4ff;
+}
+.sampleNote .readBtn {
+  color: inherit;
+  background: #ffffffbc;
+}
+.sample .primary {
+  margin: 0;
+}
+.sample .secondary[aria-label] {
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sample .guideStroke,
+  .gameShell:has(#feedback:is(.step, .miss, .begin, .hint)) .guideStroke {
+    stroke-dasharray: 1;
+    animation: drawTrail 0.72s ease-out;
+  }
+}
+dialog:has(.sample) {
+  width: min(94%, 620px);
+}
+@media (max-width: 660px) {
+  .playing .topIn {
+    padding: 0;
+    flex-wrap: nowrap;
+    height: 48px;
+    gap: 0;
+  }
+  .playing .brand {
+    display: none;
+  }
+  .playing nav {
+    width: auto;
+    order: 0;
+    gap: 0;
+  }
+  .playing nav a {
+    font-size: 0;
+    width: 43px;
+    gap: 0;
+    justify-content: center;
+  }
+  .playing nav a svg {
+    width: 21px;
+  }
+  .playing .tool {
+    width: 36px;
+    height: 36px;
+  }
+  .playing + main {
+    padding: 9px 0 18px;
+  }
+  .gameHead {
+    margin-bottom: 9px;
+  }
+  .stage {
+    padding-top: 8px;
+  }
+  .stage h2 {
+    margin: 7px 3px 9px;
+    line-height: 1.5;
+    text-wrap: pretty;
+  }
+  .workbench {
+    padding: 8px 12px 14px;
+  }
+  .partner {
+    margin: 0 0 6px;
+  }
+  .partnerArt {
+    max-width: 102px;
+  }
+  .cue {
+    isolation: isolate;
+  }
+  .control {
+    margin-bottom: 5px;
+  }
+  .control:only-child:has(.stepper),
+  #controls:has(.options) .control:has(.stepper) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  #controls:has(.options) .control:has(.stepper) {
+    flex-basis: 100%;
+  }
+  .control:only-child:has(.stepper) b,
+  #controls:has(.options) .control:has(.stepper) b {
+    margin-bottom: 0;
+    max-width: 6.4em;
+  }
+  .control:has(.options) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 5px;
+  }
+  .control:has(.options) b {
+    margin-bottom: 0;
+  }
+  .control:has(.options) .options {
+    flex: 1 0 max-content;
+    max-width: 100%;
+  }
+  .control.chipButtons .options,
+  .control.factorButtons .options {
+    flex-basis: 100%;
+  }
+  #feedback:not(.rest) {
+    padding: 8px 10px;
+    margin: 5px 0;
+    line-height: 1.55;
+  }
+  .playTools .tool {
+    width: 36px;
+    min-width: 36px;
+  }
+  #actions {
+    gap: 8px;
+  }
+  #actions button {
+    padding-inline: 12px;
+    gap: 5px;
+  }
+  .reflect {
+    font-size: inherit;
+    margin-top: 8px;
+    padding-top: 7px;
+  }
+  .samplePrompt {
+    font-size: 16px;
+  }
+  .sampleNote {
+    padding: 10px;
+    font-size: 15px;
+    gap: 6px;
+  }
+  dialog:has(.sample) {
+    padding: 14px;
+  }
+}
+@media (max-width: 365px) {
+  #questions > span {
+    display: none;
+  }
+  .playTools,
+  #questions {
+    gap: 2px;
+  }
+  .cue {
+    padding-inline: 6px;
+  }
+  .stepTag {
+    font-size: 13px;
+  }
+  #actions button {
+    padding-inline: 9px;
+  }
+  .sampleImage {
+    margin-inline: -8px;
+  }
+  .sample .pair {
+    gap: 6px;
+  }
+  .sample .pair button {
+    gap: 4px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .sample .secondary[aria-label] {
+    min-width: 40px;
+  }
+  #controls:has(.control + .control):not(:has(.options)) .control {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+  #controls:has(.control + .control):not(:has(.options)) .stepper button {
+    width: 38px;
+    min-width: 36px;
+  }
+  #controls:has(.control + .control):not(:has(.options)) .stepper output {
+    font-size: 15px;
+  }
+}
+/* 教具、反馈与操作尽量同屏。保留可滚动布局，便于放大字体时阅读。 */
+@media (max-width: 660px) and (max-height: 720px) {
+  .playing .topIn {
+    height: 42px;
+  }
+  .playing + main {
+    padding-block: 5px 10px;
+  }
+  .gameHead {
+    margin-bottom: 5px;
+  }
+  .stage {
+    padding-top: 4px;
+  }
+  .stage h2 {
+    margin: 4px 2px;
+  }
+  .stageFoot {
+    margin: 4px 0;
+  }
+  .partner {
+    margin-bottom: 4px;
+  }
+  .partnerArt {
+    max-width: 76px;
+  }
+  .frame {
+    padding-block: 7px;
+  }
+  .workbench {
+    padding-block: 6px 10px;
+  }
+  .stepper {
+    min-height: 46px;
+  }
+  #feedback:not(.rest) {
+    padding-block: 6px;
+    margin-block: 4px;
+  }
+  #actions {
+    margin-top: 5px;
+  }
+}
+@media (min-width: 661px) and (max-width: 950px), (min-width: 951px) and (max-height: 780px) {
+  .playing .topIn {
+    height: 58px;
+    padding: 0;
+    flex-wrap: nowrap;
+    gap: 14px;
+  }
+  .playing + main {
+    padding-block: 12px 20px;
+  }
+  .gameHead {
+    margin-bottom: 12px;
+  }
+  .stage {
+    padding-top: 12px;
+  }
+  .stage h2 {
+    margin-block: 10px;
+  }
+  .frame {
+    padding-block: 12px;
+  }
+  .workbench {
+    padding-block: 12px 16px;
+  }
+  .workbench .partner {
+    margin-bottom: 8px;
+  }
+  .control {
+    margin-bottom: 8px;
+  }
+  .control b {
+    margin-bottom: 6px;
+  }
+  .stepper {
+    min-height: 54px;
+  }
+  #feedback:not(.rest) {
+    padding: 10px 13px;
+    margin: 4px 0 8px;
+    line-height: 1.55;
+  }
+  #actions {
+    margin-top: 6px;
+  }
+}
+@media (min-width: 661px) and (max-width: 790px) {
+  .playing .brand strong {
+    display: none;
+  }
+  .playing nav {
+    width: auto;
+    order: 0;
+  }
+}
+@media (min-width: 951px) and (max-width: 1140px) {
+  #actions {
+    gap: 8px;
+  }
+  #actions button {
+    gap: 5px;
+    padding-inline: 10px;
+  }
+  .workbench:has(.axis) {
+    padding-inline: 14px;
+  }
+}
+@media (min-width: 951px) and (max-height: 780px) {
+  .workbench:has(#feedback:not(.rest)) .partner {
+    flex-direction: row;
+    gap: 6px;
+    justify-content: center;
+  }
+  .workbench:has(#feedback:not(.rest)) .partnerArt {
+    width: 110px;
+  }
+  .workbench:has(#feedback:not(.rest)) .cue {
+    padding-inline: 8px;
+  }
+}
+/* 手机横拿时，题目和按钮分列。全局工具与游戏标题共用一行。 */
+@media (orientation: landscape) and (min-width: 600px) and (max-width: 1000px) and (max-height: 550px) {
+  #top.playing {
+    position: absolute;
+    right: 1.5%;
+    top: 4px;
+    z-index: 1;
+    background: transparent;
+    border: 0;
+  }
+  .playing .topIn {
+    width: auto;
+    height: 38px;
+    padding: 0;
+    gap: 6px;
+  }
+  .playing .brand {
+    display: none;
+  }
+  .playing nav {
+    width: auto;
+    gap: 0;
+    order: 0;
+    height: 38px;
+  }
+  .playing nav a {
+    width: 38px;
+    gap: 0;
+    font-size: 0;
+    justify-content: center;
+  }
+  .playing .utility {
+    gap: 5px;
+  }
+  .playing .points {
+    padding-inline: 8px;
+  }
+  .playing + main {
+    width: 97%;
+    padding-block: 4px 8px;
+  }
+  .game {
+    max-width: none;
+  }
+  .gameHead {
+    min-height: 38px;
+    margin-bottom: 4px;
+    padding-right: 296px;
+    gap: 8px;
+  }
+  .gameName h1 {
+    font-size: 17px;
+  }
+  .gameTools {
+    gap: 6px;
+  }
+  .gameHead .tool,
+  .gameHead .heart.inside,
+  .tool,
+  .readBtn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+  .gameShell {
+    grid-template-columns: minmax(0, 1fr) max(306px, 39%);
+    border-radius: 16px;
+  }
+  .stage {
+    padding: 4px 10px 7px;
+    align-self: center;
+  }
+  .level {
+    gap: 6px;
+  }
+  .level > span {
+    font-size: 13px;
+    padding: 3px 8px;
+  }
+  .level strong {
+    font-size: 16px;
+  }
+  .questionText {
+    gap: 6px;
+  }
+  .stage h2 {
+    font-size: 16px;
+    margin: 3px;
+    line-height: 1.5;
+  }
+  .stageFoot {
+    margin: 4px 0 0;
+    gap: 4px;
+  }
+  .playTools,
+  #questions,
+  .levelNav {
+    gap: 4px;
+  }
+  #questions > span {
+    display: none;
+  }
+  .qbtn {
+    width: 34px;
+    height: 34px;
+  }
+  .frame {
+    padding: 5px 0;
+  }
+  .workbench {
+    min-width: 0;
+    padding: 6px 12px 10px;
+  }
+  .partner,
+  .workbench .partner {
+    flex-direction: row;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .partnerArt {
+    max-width: 76px;
+  }
+  .cue {
+    padding: 5px 8px;
+    font-size: 14px;
+  }
+  #controls {
+    gap: 4px 8px;
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .control {
+    min-width: 0;
+    margin-bottom: 4px;
+    flex: 1 1 0;
+  }
+  #controls:has(.options) .control {
+    flex-basis: 100%;
+  }
+  .control b {
+    font-size: 15px;
+    margin-bottom: 2px;
+    gap: 5px;
+  }
+  .stepper {
+    min-height: 44px;
+    border-radius: 12px;
+  }
+  .stepper output {
+    font-size: 16px;
+  }
+  .stepper button {
+    width: 40px;
+  }
+  .options {
+    gap: 5px;
+  }
+  .options button {
+    min-height: 40px;
+    font-size: 15px;
+    padding: 6px 8px;
+  }
+  .control:has(.options),
+  #controls:has(.options) .control:has(.stepper) {
+    display: flex;
+    align-items: center;
+    gap: 4px 8px;
+    flex-wrap: wrap;
+  }
+  .control .options {
+    flex: 1 0 max-content;
+    max-width: 100%;
+  }
+  .control .stepper {
+    flex: 1;
+  }
+  .workbench #feedback:not(.rest) {
+    font-size: 15px;
+    padding: 5px 8px;
+    line-height: 1.55;
+    margin-block: 4px;
+  }
+  #actions {
+    margin-top: 4px;
+    gap: 7px;
+  }
+  #actions button {
+    font-size: 16px;
+    padding: 7px 10px;
+    min-height: 42px;
+    gap: 4px;
+  }
+  dialog:has(.sample) {
+    width: min(96%, 780px);
+    padding: 12px 16px;
+  }
+  .sample {
+    display: grid;
+    grid-template-columns: 1.4fr minmax(250px, 1fr);
+    align-items: center;
+    column-gap: 14px;
+  }
+  .samplePrompt {
+    grid-column: 1 / -1;
+    margin: 6px 0;
+    font-size: 16px;
+  }
+  .sampleImage {
+    grid-row: 2 / 4;
+    padding-block: 4px;
+  }
+  .sampleNote {
+    margin: 0;
+    padding: 8px;
+    font-size: 15px;
+  }
+  .sample .pair {
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .sample .pair button {
+    gap: 4px;
+    padding: 8px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 660px) {
+  #review a {
+    font-size: 15px;
+    padding: 10px;
+    gap: 7px;
+  }
+  #review a > span {
+    font-size: 13px;
+  }
+  .welcome p {
+    max-width: 59vw;
+    overflow-wrap: anywhere;
   }
 }

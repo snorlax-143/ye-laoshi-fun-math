@@ -126,31 +126,34 @@ function payment(price, full) {
     { cue: '点加号放钱，点钱收回' },
   );
 }
-lesson('P02', '用不同面值凑同样多的钱，再用加法检查找零。', [8, 6, 9, 7], (price) => [
-  payment(price, false),
-  payment(price, true),
-  task(
+function changeForBook(price, paid) {
+  return task(
     '找回零钱',
-    `买 ${price} 元的书，付 10 元，应找多少？`,
+    `买 ${price} 元的书，付 ${paid} 元，应找多少？`,
     ([v]) =>
-      topNote('付了 10 元') +
+      topNote('付了 ' + paid + ' 元') +
       coins(114, 139, price) +
       wallet(v, true) +
       txt(225, 268, '书价', 21) +
       txt(544, 268, '找回', 21) +
       endNote('合计 ' + (price + v) + ' 元'),
-    [K('找回', 0, 6, 10 - price, 0, ' 元')],
+    [K('找回', 0, 6, paid - price, 0, ' 元')],
     '书价加找回的钱，应等于付出的钱。',
-    `10−${price}＝${10 - price} 元。验算，${price}＋${10 - price}＝10。`,
+    `${paid}−${price}＝${paid - price} 元。验算，${price}＋${paid - price}＝${paid}。`,
     { cue: '点加号找钱，点钱收回' },
-  ),
+  );
+}
+lesson('P02', '用不同面值凑同样多的钱，再用加法检查找零。', [8, 6, 9, 7], (price) => [
+  payment(price, false),
+  payment(price, true),
+  changeForBook(price, price === 10 ? 15 : 10),
 ]);
 const twoDigits = (n) => String(n).padStart(2, '0');
 const digital = (m) => Math.floor(m / 60) + ':' + twoDigits(m % 60);
-function timeFace(m, sec = null) {
+function timeFace(m, sec = null, label = '') {
   return (
     clockFace(269, 157, 137, m + (sec || 0) / 60, sec) +
-    badge(562, 142, digital(m) + (sec === null ? '' : ':' + twoDigits(sec)), ink, 34, 207) +
+    badge(562, 142, label || digital(m) + (sec === null ? '' : ':' + twoDigits(sec)), ink, 34, 207) +
     txt(560, 196, '短针看时，长针看分', 19, blue) +
     (sec === null ? '' : txt(560, 230, '红色细针看秒', 19, coral))
   );
@@ -193,14 +196,14 @@ lesson(
       task(
         '跨过整点',
         `从 ${digital(dep)} 再过 ${duration} 分钟。拨钟，选出到达时刻。`,
-        ([v]) => timeFace(dep + v),
+        ([v], solved) => timeFace(dep + v, null, !v || solved ? '' : '＋' + v + ' 分'),
         [
           K('经过', 0, 60, duration, 0, ' 分', 5),
           picks('到达时刻', digital(arr), [digital(hour + 60), digital(arr + 5)], i + 1),
         ],
         `先走 ${first} 分钟到 ${digital(hour + 60)}，还要走几分钟？`,
         `${first}＋${duration - first}＝${duration} 分钟，到达时刻是 ${digital(arr)}。`,
-        clockDial(start),
+        { ...clockDial(start), toHour: first },
       ),
     ];
   },
@@ -250,7 +253,7 @@ lesson(
     [2, 0, 6, 16, 5],
     [0, 2, 4, 14, 2],
   ],
-  ([offset, index, dir, unit, count]) => {
+  ([offset, index, dir, unit, count, place = '操场']) => {
     const cards = sample(
       [
         ['小球', berry(0, 0, 2.9, 3)],
@@ -272,7 +275,7 @@ lesson(
         `${cards[index][0]}在${ref}${side}边，${ref}在${cards[index][0]}${index ? '左' : '右'}边。`,
       ),
       direction(
-        `地图上，操场在教室的${bearings[dir]}方。去操场要向哪边走？`,
+        `地图上，${place}在教室的${bearings[dir]}方。去${place}要向哪边走？`,
         dir,
         false,
         `上方是北，${bearings[dir]}方是${dirs[dir]}。回教室要向${dirs[(dir + 4) % 8]}走。`,
@@ -330,6 +333,7 @@ function calendar(year, month, day, delta) {
     [T('点日期', target)],
     `从蓝色日期向${delta < 0 ? '左' : '右'}走 ${Math.abs(delta)} 格。`,
     `${year} 年 ${month} 月有 ${monthDays} 天，${label(dates[idx])}${delta < 0 ? '的前一天' : delta === 1 ? '的后一天' : '过 2 天'}是 ${label(dates[target])}。`,
+    { today: idx },
   );
 }
 lesson(
@@ -372,16 +376,21 @@ lesson(
     [3, 4, 2],
     [5, 5, 1],
   ],
-  ([dir, count, kg]) => {
+  ([dir, count, kg, place = '食堂']) => {
     const back = (dir + 4) % 8;
     return [
       direction(
-        `食堂在仓库${bearings[dir]}方。从仓库往哪个方向走？`,
+        `${place}在仓库${bearings[dir]}方。从仓库往哪个方向走？`,
         dir,
         true,
         `${bearings[dir]}方是${dirs[dir]}方向。`,
       ),
-      direction(`去食堂向${dirs[dir]}走，原路返回往哪走？`, back, true, `${dirs[dir]}的相反方向是${dirs[back]}。`),
+      direction(
+        `去${place}向${dirs[dir]}走，原路返回往哪走？`,
+        back,
+        true,
+        `${dirs[dir]}的相反方向是${dirs[back]}。`,
+      ),
       task(
         '称一称',
         `${count} 袋大米，每袋 ${kg} 千克。共几克？`,
@@ -410,7 +419,7 @@ lesson(
     ['桌面宽度', 0, [84, 90, 88], [84, 89, 83]],
   ],
   ([measure, tool, first, second], i) => {
-    const offset = [0, 2, 1, 2][i];
+    const offset = [0, 2, 1, 2, 1][i];
     const tools = sample(
       [
         [
@@ -505,6 +514,7 @@ lesson(
         [K('温度', -6, 6, t, 0, ' ℃')],
         '比 0 ℃ 高向右，低向左。',
         `${t > 0 ? '＋' : ''}${t} ℃ 在 0 的${side}边 ${deg} 格。`,
+        { mark: () => traceGuide('M340 234H380') },
       ),
       task(
         '零点另一侧',
@@ -513,6 +523,7 @@ lesson(
         [K('新温度', -6, 6, -t, t, ' ℃')],
         `到 0 先走 ${deg} 格，再继续走同样多的格数。`,
         `−${deg} 和 ＋${deg} 到零点的距离都是 ${deg}，两点相距 ${2 * deg} 格。`,
+        { mark: () => traceGuide(`M360 233v10h${48 * t}v-10`) },
       ),
       task(
         '地下停车场',
@@ -664,6 +675,7 @@ lesson(
             : quotes[1 - choice] > budget
               ? '只有' + names[choice] + '在预算内。'
               : '都在预算内，' + names[choice] + '票数更多。'),
+        { quotes, budget },
       );
     }
     return [
@@ -751,6 +763,7 @@ lesson(
       '这场小叶的命中率更高。',
       '两人以后每场的命中率都会相同。',
       '这场两人投中一样多。',
+      '小叶下场比赛一定投中更多。',
     ];
     return [
       task(

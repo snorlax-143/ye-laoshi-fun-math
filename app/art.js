@@ -9,6 +9,7 @@ const icons = {
   note,
   noteOff: note + '<path d="M3 3l18 18" stroke="white" stroke-width="5"/><path d="M3 3l18 18"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>',
+  pause: '<path d="M8 5V19M16 5V19" stroke-width="4"/>',
   flower:
     '<path d="M9 7a3 3 0 0 1 6 0 3 3 0 0 1 3 5 3 3 0 0 1-3 5 3 3 0 0 1-6 0 3 3 0 0 1-3-5 3 3 0 0 1 3-5Z"/><circle cx="12" cy="12" r="2"/>',
   miss: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/>',
@@ -44,6 +45,8 @@ const icons = {
   back: '<path d="M21 12H4m7-7-7 7 7 7"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   reset: '<path d="M3.5 11a8.5 8.5 0 1 1 2 6M3.5 4v7H10"/>',
+  undo: '<path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/>',
+  chat: '<path d="M7 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7l-6 4z"/><path d="M7 11h.1m4.9 0h.1m4.9 0h.1"/>',
   hint: '<path d="M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9Zm1 4h4"/>',
   tick: '<path d="m4 12 5 5L20 6"/>',
   book: '<path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/>',

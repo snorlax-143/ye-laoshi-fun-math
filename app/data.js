@@ -97,6 +97,7 @@ lesson(
   },
 );
 const eventsList = ['跑步', '跳绳', '跳远'];
+const markBarUnit = () => traceGuide('M90 207H78V244H90');
 
 lesson(
   'D02',
@@ -135,7 +136,11 @@ lesson(
         [K('蓝条高度', 0, 5, b / tick, 0, ' 格')],
         '用人数除以每格代表的人数。',
         `${b}÷${tick}＝${b / tick}，涂 ${b / tick} 格。`,
-        { cue: '拖动蓝条选高度', zones: [zone(0, 315, 40, 120, 208, (x, y) => (244 - y) / 37, 'ns')] },
+        {
+          cue: '拖动蓝条选高度',
+          mark: markBarUnit,
+          zones: [zone(0, 315, 40, 120, 208, (x, y) => (244 - y) / 37, 'ns')],
+        },
       ),
       task(
         '读出相差',
@@ -144,6 +149,7 @@ lesson(
         [K('相差', 0, 5 * scale, diff, 0, ' 人')],
         `每格 ${scale} 人。两根条的顶端差了几格？`,
         `差 ${diff / scale} 格。${data[0]}−${data[2]}＝${diff} 人。`,
+        { gap: diff / scale, mark: markBarUnit },
       ),
     ];
   },
@@ -214,8 +220,9 @@ lesson(
       mean = total / 3,
       target = Array(3).fill(mean),
       expr = '(' + counts.join('＋') + ')';
+    const gap = (heights) => Math.max(...heights) - Math.min(...heights);
     const formula = picks('平均数', expr + ' ÷ 3', [expr + ' ÷ 2', counts[2] + ' − ' + counts[0]], i + 1);
-    const extra = [3, 6, 3, 9][i],
+    const extra = [3, 6, 3, 9, 6][i],
       after = [counts[0] + extra, ...counts.slice(1)],
       newMean = mean + extra / 3;
     return [
@@ -226,12 +233,33 @@ lesson(
         [action('每次 1 枚', ['叶 → 乐', '叶 → 青', '乐 → 叶', '青 → 叶'], target, counts, transfer)],
         '把高于虚线的筹码搬到低于虚线的地方。',
         `总数不变，${total}÷3＝${mean}，每人 ${mean} 枚。`,
-        { cue: '拖一枚，或点两堆', check: ([v]) => v.every((n) => n === mean) },
+        {
+          cue: '拖一枚，或点两堆',
+          check: ([v]) => v.every((n) => n === mean),
+          // 高低差变小，说明已经向平均分迈出一步。此时检查不会把题目加入回想。
+          inProgress: ([v]) => gap(v) < gap(counts),
+          mark: ([v]) => {
+            const high = Math.max(...v),
+              low = Math.min(...v);
+            if (high === low) return '';
+            const spot = (n, lift) =>
+              rect(
+                113 + v.indexOf(n) * 195,
+                254 - (n + lift) * 20,
+                104,
+                21,
+                'none',
+                6,
+                'stroke="#a34911" stroke-width="3" ' + (lift ? dash : ''),
+              );
+            return spot(high, 0) + spot(low, 1);
+          },
+        },
       ),
       task(
         '列式',
         '怎样求平均数？',
-        ([v]) => balance(v === formula.goal ? target : counts),
+        (_, solved) => balance(solved ? target : counts),
         [formula],
         '总数要分给几个人？',
         `总数除以人数。${expr}÷3＝${mean}。`,
@@ -253,9 +281,9 @@ function attendance(n, total) {
     '百格出勤表',
     total + ' 人中 ' + n + ' 人出勤。涂出出勤率。',
     ([v]) =>
-      grid(337, 37, 10, 10, 26, (_, __, i) => (i < v ? leaf : 'white')) +
+      grid(337, 37, 10, 10, 26, (_, __, i) => (i < v ? leaf : '#d8e8eb')) +
       txt(183, 130, n + ' / ' + total, 36) +
-      txt(183, 199, v + '%', 40, mint) +
+      txt(183, 199, '已涂 ' + v + '%', 32, mint) +
       endNote('1 格 ＝ 1%', ink, 20),
     [K('出勤率', 0, 100, answer, 50, '%', 5)],
     '用出勤人数除以总人数，再看相当于每 100 人中有多少人出勤。',
@@ -306,7 +334,7 @@ lesson(
               g(
                 190 + i * 340,
                 135,
-                grid(-100, -100, 10, 10, 20, (_, __, j) => (j < rates[i] ? [leaf, sky][i] : 'white')) +
+                grid(-100, -100, 10, 10, 20, (_, __, j) => (j < rates[i] ? [leaf, sky][i] : '#d8e8eb')) +
                   txt(0, 137, ['甲班', '乙班'][i] + '　' + n + ' / ' + total + ' 人', 21),
               ),
             )
@@ -314,6 +342,7 @@ lesson(
         [O('比较', labels, result)],
         '看同样大的百格板，哪块涂色更多？',
         `甲班 ${rates[0]}%，乙班 ${rates[1]}%，${labels[result]}。比较出勤率要看出勤人数占全班的比例。`,
+        { largerGroup: +(b[0] > a[0]) },
       ),
       attendance(...c),
     ];
@@ -529,24 +558,24 @@ function pouch(red, history = null, mark = -1) {
 
 function forecast(red) {
   const result = red === 2 ? 2 : red > 2 ? 0 : 1;
+  const color = red > 2 ? '红' : '蓝';
+  let why = `4 个球中有 3 个${color}球，摸到它的可能性更大。`;
+  if (red === 2) why = '红蓝各 2 个，两种颜色机会均等。';
+  if (red === 0 || red === 4) why = `都是${color}球，一定摸到${color}球。`;
   return task(
     '预测',
     '任摸 1 个，哪种颜色更可能？',
     ([v]) => pouch(red, null, v),
     [O('预测', ['红球', '蓝球', '一样可能'], result)],
     '每个球被摸到的机会相同。比一比两种球的个数。',
-    red === 2
-      ? '红蓝各 2 个，两种颜色机会均等。'
-      : red === 4
-        ? '都是红球，一定摸到红球。'
-        : `4 个球中有 3 个${red === 3 ? '红' : '蓝'}球，摸到它的可能性更大。`,
+    why,
   );
 }
 lesson('D06', '先根据球的个数预测，再用有放回的试验比较两组记录。', [3, 1, 2, 4], (red, i) => {
-  const answer = red === 4 ? 0 : 1,
+  const answer = red === 4 || red === 0 ? 0 : 1,
     example = [2, 0, 3, 1, 0, 2, 0, 3, 1, 2, 1, 2, 0, 2, 3, 0, 1, 1, 0, 2].map((v) => +(v < red));
-  const other = [2, 3, 4, 1][i],
-    ask = ['蓝球', '红球', '蓝球', '红球'][i],
+  const other = [2, 3, 4, 1, 3][i],
+    ask = ['蓝球', '红球', '蓝球', '红球', '蓝球'][i],
     n = ask === '红球' ? other : 4 - other;
   return [
     forecast(red),
@@ -570,7 +599,11 @@ lesson('D06', '先根据球的个数预测，再用有放回的试验比较两�
           : '再做一次试验，结果会变吗？',
       ([v]) =>
         `两组分别摸到红球 ${sum(v.slice(0, 10))} 次和 ${sum(v.slice(10))} 次。` +
-        (red === 4 ? '全是红球，次数一定相同。' : '每次摸到红球的机会不变，两组次数可能不同。'),
+        (red === 4
+          ? '全是红球，次数一定相同。'
+          : red === 0
+            ? '全是蓝球，红球次数一定都是零。'
+            : '每次摸到红球的机会不变，两组次数可能不同。'),
       {
         cue: ([v]) => (v.length < 20 ? '点猫咪摸球' : '比一比两组记录'),
         check: ([v, w]) => v.length === 20 && w === answer,

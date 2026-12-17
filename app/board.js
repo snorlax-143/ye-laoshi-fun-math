@@ -4,7 +4,9 @@ const lessons = {};
 function lesson(id, goal, examples, make) {
   const sets = examples.map(make);
   if (sets.length !== 4 || sets.some((set) => set.length !== sets[0].length)) throw new Error('题组不完整 ' + id);
-  lessons[id] = { goal, rounds: sets[0].map((_, i) => sets.map((set) => set[i])) };
+  const worked = make(exampleInputs[id], sets.length);
+  if (worked.length !== sets[0].length) throw new Error('例题不完整 ' + id);
+  lessons[id] = { goal, worked, rounds: sets[0].map((_, i) => sets.map((set) => set[i])) };
 }
 function gcd(a, b) {
   return b ? gcd(b, a % b) : a;
@@ -22,6 +24,9 @@ function picks(label, correct, others, index) {
 }
 function task(name, prompt, draw, controls, hint, why, extra = {}) {
   return { name, prompt, draw, controls, hint, why, ...extra };
+}
+function initial(t) {
+  return t.controls.map((c) => structuredClone(c.start));
 }
 const K = (label, min, max, goal, start = min, unit = '', step = 1) => ({
   type: 'step',
@@ -42,6 +47,14 @@ const bits = (v) => v.toString(2).split('1').length - 1;
 const fmt = (n) => +n.toFixed(4);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const dash = 'stroke-dasharray="6 6"';
+// 提示画在教具上，描边加白底以便在不同底色上辨认。提示层不会接管触摸或键盘焦点。
+function traceGuide(d, color = '#b95307') {
+  return path(d, 'none', '#fffffff2', 9) + path(d, 'none', color, 4.5, 'class="guideStroke" pathLength="1"');
+}
+function guideMark(t, v, i, kind) {
+  const mark = t.mark?.(v, i, kind);
+  return mark ? `<g class="guideMark" aria-hidden="true" pointer-events="none">${mark}</g>` : '';
+}
 const pale = '#dcebe9',
   sun = '#ffb32c',
   leaf = '#21b88c',

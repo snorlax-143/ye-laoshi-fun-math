@@ -77,30 +77,34 @@ function partnerArt(type, mood, flowers) {
     gleam(289, 75, 5, '#ffcc52')
   }</svg>`;
 }
+function partnerCue(flowers) {
+  if (replaying) return [icon('replay', 21), '操作回放'];
+  if (phase === 'demo') return [icon('book', 21), '演示 · 看做法'];
+  if (phase !== 'solved') return cueForPlay();
+  if (reviewing) return [icon('flower', 21), '想起来啦！'];
+  if (flowers.every(Boolean)) return [icon('flower', 21), '四朵集齐啦！'];
+  return [icon('heart', 21), '击个掌！'];
+}
 function showPartner() {
   const b = $('#partner'),
-    type = partnerType(),
-    t = current();
+    type = partnerType();
   const flowers = rounds()[roundIndex].map((_, i) => passed(keyOf(roundIndex, i)));
-  const mood = phase === 'play' ? feedback || 'play' : phase;
-  const cue =
-    typeof t.cue === 'function' ? t.cue(values) : t.cue || t.controls.find((c) => c.type === 'touch')?.label;
-  const state = [type, mood, cue, ...flowers].join('/');
+  const mood = replaying ? 'play' : phase === 'play' ? feedback || 'play' : phase;
+  const done = phase === 'solved';
+  const [mark, words] = partnerCue(flowers);
+  const state = [type, mood, mark, words, ...flowers].join('/');
   if (b.dataset.state === state) return;
   b.dataset.state = state;
   b.dataset.mood = mood;
-  const done = phase === 'solved',
-    help = phase === 'play' && feedback !== 'hint';
-  let [ico, words] = cue ? ['tap', cue] : ['hint', '点我看提示'];
-  if (done) [ico, words] = flowers.every(Boolean) ? ['flower', '四朵集齐啦！'] : ['heart', '击个掌！'];
-  else if (phase === 'demo') [ico, words] = ['book', '跟着看一遍'];
-  else if (feedback === 'miss') [ico, words] = ['hint', '换个想法试试'];
-  else if (feedback === 'hint') [ico, words] = ['heart', '你来试一试'];
   const name = friends[type].name;
-  const title = help ? '点' + name + '看提示' : '和' + name + '击掌';
+  const title = done
+    ? '和' + name + '击掌'
+    : phase === 'demo' || feedback
+      ? '听' + name + '读讲解'
+      : '点' + name + '看提示';
   b.setAttribute('aria-label', `${title}，${words}，本关已开 ${flowers.filter(Boolean).length} 朵花`);
   b.title = title;
-  b.innerHTML = partnerArt(type, mood, flowers) + `<span class="cue">${icon(ico, 21)}${words}</span>`;
+  b.innerHTML = partnerArt(type, mood, flowers) + `<span class="cue">${mark}${words}</span>`;
 }
 function bouncePartner(cheer = false) {
   const pet = $('#partner .animal');
@@ -120,8 +124,9 @@ function bouncePartner(cheer = false) {
   );
 }
 function greet() {
-  if (phase === 'play' && feedback !== 'hint') {
-    hint();
+  if (phase !== 'solved') {
+    if (feedback || phase === 'demo') readAloud('feedback', true);
+    else hint();
   } else {
     chime([659, 830, 987]);
     const heart = document.createElement('i');

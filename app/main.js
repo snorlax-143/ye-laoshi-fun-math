@@ -32,7 +32,18 @@ const topic = (c) => labelMap[c.id] || c.topic;
 let progress = { fav: [], stars: {}, sheets: {}, sound: true };
 const key = 'ye-islands-1';
 try {
-  Object.assign(progress, JSON.parse(localStorage.getItem(key) || '{}'));
+  const saved = JSON.parse(localStorage.getItem(key) || '{}');
+  for (const field of ['sound', 'voice']) if (typeof saved[field] === 'boolean') progress[field] = saved[field];
+  if (Array.isArray(saved.fav)) progress.fav = [...new Set(saved.fav.filter(byId))];
+  for (const c of catalog) {
+    if (saved.stars?.[c.id]) progress.stars[c.id] = 1;
+    const sheet = saved.sheets?.[c.id];
+    const length = lessons[c.id].rounds.length * lessons[c.id].rounds[0].length;
+    if (Number.isInteger(sheet) && sheet > 0 && sheet < 2 ** length) progress.sheets[c.id] = sheet;
+  }
+  if (Object.hasOwn(friends, saved.friend)) progress.friend = saved.friend;
+  if (validQuestion(saved.resume)) progress.resume = saved.resume;
+  if (Array.isArray(saved.review)) progress.review = saved.review;
 } catch {}
 progress.voice ??= progress.sound;
 function save() {
@@ -88,7 +99,7 @@ let page,
   phase,
   feedback,
   records;
-let question, completed;
+let question, completed, learning;
 const rounds = () => lessons[playing.id].rounds;
 const steps = () => rounds().length;
 const size = () => rounds()[0].length;
@@ -109,6 +120,7 @@ function nextIndex() {
 }
 const known = (id) => (hasStar(id) ? icon('star', 18, '#ffd04d') : '');
 function header() {
+  $('#top').classList.toggle('playing', page === 'game');
   $('#top').innerHTML = `<div class="topIn">
     <a class="brand" href="#home">${logo}<strong>叶老师<span>趣味数学</span></strong></a>
     <nav>${[
@@ -116,7 +128,10 @@ function header() {
       ['map', 'map', '知识地图'],
       ['fav', 'heart', '我的收藏'],
     ]
-      .map(([p, i, t]) => `<a href="#${p}" class="${page === p ? 'active' : ''}">${icon(i, 21)}${t}</a>`)
+      .map(
+        ([p, i, t]) =>
+          `<a href="#${p}" aria-label="${t}" title="${t}" class="${page === p ? 'active' : ''}">${icon(i, 21)}${t}</a>`,
+      )
       .join('')}</nav>
     <div class="utility">${button('progress', `<svg width="23" height="24" viewBox="0 0 26 27">${star(13, 12, 11)}</svg><span>${count()} <small>/ 50</small></span>`, 'points', '我的探险星星')}
     ${tool('sound', progress.sound ? 'note' : 'noteOff', progress.sound ? '关闭音效' : '打开音效')}${document.fullscreenEnabled ? tool('full', document.fullscreenElement ? 'exit' : 'full', document.fullscreenElement ? '退出全屏' : '全屏显示') : ''}</div>
@@ -136,15 +151,19 @@ function card(c) {
     <span class="grade">${grades[c.grade]}</span>${hasStar(c.id) ? '<span class="finished">' + known(c.id) + '已完成</span>' : ''}</div>
     <div class="cardFoot"><div><h2>${c.title}</h2><span>${topic(c)}</span></div><i>${icon('play', 19)}</i></div></a>${heart(c.id)}</article>`;
 }
-function filterGames() {
+function matchingGames() {
   const q = filter.term.trim().toLowerCase();
-  const list = games.filter(
+  return games.filter(
     (c) =>
       (!filter.grade || c.grade === filter.grade) &&
       (!filter.area || filter.area === c.area) &&
       (page !== 'fav' || favorite(c.id)) &&
       [c.id, c.title, c.area, c.topic, topic(c), lessons[c.id].goal].join(' ').toLowerCase().includes(q),
   );
+}
+function filterGames() {
+  const list = matchingGames();
+  welcomeChoice(list);
   $('#list').innerHTML = list.length
     ? list.map(card).join('')
     : `<div class="empty">${icon(page === 'fav' ? 'heart' : 'search', 36)}<h2>${page === 'fav' && !progress.fav.length ? '点爱心收藏游戏' : '没有找到匹配的游戏'}</h2>${button('clear', page === 'fav' ? '回游戏大厅' : '清除筛选', 'primary')}</div>`;
@@ -158,7 +177,7 @@ function library() {
     `<section class="filters"><div class="pills">${grades.map((name, i) => button('grade/' + i, name, filter.grade === i ? 'selected' : '', '', 'aria-pressed="' + (filter.grade === i) + '"')).join('')}</div>
     <div class="searchTools"><label class="select">${icon('filter', 17)}<select id="area" aria-label="按领域筛选"><option value="">全部领域</option>${areas.map((a) => '<option>' + a + '</option>').join('')}</select>${icon('down', 15)}</label>
     <label class="search">${icon('search', 19)}<input id="term" type="search" placeholder="搜索游戏或知识点" aria-label="搜索游戏或知识点"></label></div></section>
-    <section id="list" aria-label="游戏列表"></section><footer>叶老师趣味数学　·　数学探险岛</footer>`;
+    <div id="review"></div><section id="list" aria-label="游戏列表"></section><footer>叶老师趣味数学　·　数学探险岛</footer>`;
   $('#area').value = filter.area;
   $('#term').value = filter.term;
   $('#area').onchange = (e) => {
@@ -200,7 +219,7 @@ function knowledge() {
 }
 function pop(title, body) {
   stopReading();
-  dialog.innerHTML = `<div class="popHead"><h2>${title}</h2>${tool('close', 'close', '关闭')}</div>${body}`;
+  dialog.innerHTML = `<div class="popHead"><h2 id="dialogTitle">${title}</h2>${tool('close', 'close', '关闭')}</div>${body}`;
   if (!dialog.open) dialog.showModal();
 }
 function info(c, teacher = false) {
@@ -212,48 +231,84 @@ function info(c, teacher = false) {
     ${teacher ? '<h3>课后说一说</h3><p>' + c.evidence + '。</p><h3>配套教具</h3><p>' + c.kit + '</p>' : ''}
     ${c.pre.length ? '<h3>先学这些</h3><div class="jumpList">' + c.pre.map((x) => jump(byId(x))).join('') + '</div>' : ''}
     ${next.length ? '<h3>接着可以学</h3><div class="jumpList">' + next.map(jump).join('') + '</div>' : ''}
-    ${teacher ? '<p class="info">独立完成全部题目可获得星星。</p>' + button('demo', icon('play') + '演示本题', 'primary') : '<a class="primary" href="#' + c.id + '">进入游戏 ' + icon('go') + '</a>'}`,
+    ${teacher ? '<p class="info">每题都自己操作并检查通过，就能点亮星星。</p>' + button('demo', icon('play') + '演示本题', 'primary') : '<a class="primary" href="#' + c.id + '">进入游戏 ' + icon('go') + '</a>'}`,
   );
-}
-function initial(t) {
-  return t.controls.map((c) => structuredClone(c.start));
 }
 let frames = [],
   replaying = false;
 function replay() {
   if (replaying) return;
-  if (frames.length < 2) {
-    toast('请先操作');
-    return;
-  }
-  const board = $('#board'),
-    last = values;
-  const sequence = frames.filter((v, i) => i % Math.ceil(frames.length / 12) === 0 || i === frames.length - 1);
-  let j = 0;
+  if (frames.length < 2) return;
   stopReading();
-  replaying = true;
-  $('.gameShell').inert = true;
-  const tick = () => {
-    if (!board.isConnected) return;
-    if (j >= sequence.length) {
-      values = last;
-      replaying = false;
-      $('.gameShell').inert = false;
-      draw();
-      update();
-      return;
-    }
-    const before = values;
-    values = sequence[j++];
-    draw(j > 1 ? before : null);
-    update();
-    setTimeout(tick, Math.max(300, 2600 / sequence.length));
-  };
-  tick();
+  cancelChip();
+  const bar = document.createElement('div');
+  bar.className = 'replayTools';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', '操作回放');
+  bar.innerHTML =
+    tool('backFrame', 'left', '前一步') +
+    tool('playFrames', 'play', '播放') +
+    tool('forwardFrame', 'right', '后一步') +
+    '<output></output>' +
+    tool('endReplay', 'close', '结束回放');
+  $('.stageFoot').append(bar);
+  $('.gameShell').classList.add('replaying');
+  const locked = [...document.querySelectorAll('#board, #controls, #partner, .levelNav, [data-do="teacher"]')];
+  locked.forEach((node) => {
+    node.inert = true;
+  });
+  replaying = { bar, locked, last: values, pos: 0, paused: reduced() };
+  showPartner();
+  replayFrame(0);
+  $('[data-do="playFrames"]').focus({ preventScroll: true });
+}
+function replayFrame(n, pause = false) {
+  const state = replaying;
+  if (!state) return;
+  clearTimeout(state.timer);
+  const before = values;
+  const end = frames.length - 1;
+  if (pause) state.paused = true;
+  state.pos = clamp(n, 0, end);
+  values = frames[state.pos];
+  draw(before);
+  $('#controls').innerHTML = current().controls.map(control).join('');
+  $('[data-do="backFrame"]').disabled = !state.pos;
+  $('[data-do="forwardFrame"]').disabled = state.pos === end;
+  const toggle = $('[data-do="playFrames"]');
+  toggle.innerHTML = icon(state.paused ? 'play' : 'pause', 20);
+  toggle.title = state.paused ? (state.pos === end ? '从头播放' : '继续播放') : '暂停回放';
+  toggle.setAttribute('aria-label', toggle.title);
+  state.bar.querySelector('output').textContent = state.pos + ' / ' + end;
+  if (!state.paused)
+    state.timer = setTimeout(
+      () => {
+        if (state !== replaying) return;
+        if (state.pos === end) endReplay();
+        else replayFrame(state.pos + 1);
+      },
+      clamp(4800 / frames.length, 430, 1250),
+    );
+}
+function endReplay(restore = true) {
+  if (!replaying) return;
+  const state = replaying;
+  clearTimeout(state.timer);
+  replaying = false;
+  values = state.last;
+  if (!restore) return;
+  state.bar.remove();
+  state.locked.forEach((node) => {
+    node.inert = false;
+  });
+  $('.gameShell').classList.remove('replaying');
+  draw();
+  update();
+  $('[data-do="replay"]').focus({ preventScroll: true });
 }
 
 function record() {
-  if (!replaying) records[keyOf()] = { values, phase, frames, feedback };
+  if (!replaying) records[keyOf()] = { values, phase, frames, feedback, learning };
 }
 function goTo(n, practice = false) {
   if (n < 0 || n >= total() || replaying) return;
@@ -269,35 +324,38 @@ function jumpRound(i) {
 function startRound(i, q = 0, clear = false) {
   stopReading();
   cancelChip();
+  pointerDrag = null;
   roundIndex = i;
   question = q;
+  const sawDemo = records[keyOf()]?.phase === 'demo';
   if (clear) delete records[keyOf()];
   const rec = records[keyOf()];
   phase = rec?.phase ?? 'play';
   feedback = rec?.feedback ?? '';
+  learning = rec?.learning ?? { assisted: !!sawDemo, checked: null, roundDone: false };
   values = rec?.values ?? initial(current());
   frames = rec?.frames ?? [structuredClone(values)];
   replaying = false;
   const t = current();
-  main.innerHTML = `<section class="game">
+  main.innerHTML = `<section class="game${reviewing ? ' reviewing' : ''}" data-grade="${playing.grade}">
    <div class="gameHead">${tool('leave', 'back', '返回游戏大厅')}
    <div class="gameName"><h1>${playing.title}</h1></div>
    <div class="gameTools">${voiceSwitch()}${heart(playing.id, 'inside')}${tool('teacher', 'book', '教学卡')}</div></div>
    <div class="gameShell">
    <section class="stage">
     <div class="level">
-     <span>${icon('flag', 16)} 第 ${i + 1}/${steps()} 关</span><strong>${t.name}</strong>
+     <span>${reviewing ? icon('flower', 16) + '回想一题' : icon('flag', 16) + ' 第 ' + (i + 1) + '/' + steps() + ' 关'}</span><strong>${t.name}</strong>
      <div class="levelNav">${button('prev', icon('left'), 'tool', '上一关', i ? '' : 'disabled')}${button('advance', icon('right'), 'tool', '下一关', i + 1 < steps() ? '' : 'disabled')}</div>
     </div>
-    <div class="questionText"><h2>${t.prompt}</h2>${readButton('prompt')}</div>
+    <div class="questionText"><h2 tabindex="-1">${t.prompt}</h2>${readButton('prompt')}</div>
     <div class="frame">${stageLandscape()}<div id="board"></div></div>
     <div class="stageFoot"><div id="questions" role="group" aria-label="本关练习"></div>
-    <div class="playTools">${tool('retry', 'reset', '重做本题')}${tool('replay', 'replay', '回放操作')}</div></div>
+    <div class="playTools">${tool('undo', 'undo', '撤销一步')}${tool('retry', 'reset', '重做本题')}${tool('replay', 'replay', '回放操作')}</div></div>
    </section>
    <aside class="workbench">
     <button type="button" class="partner" id="partner" data-do="greet"></button>
     <div id="controls"></div>
-    <section id="feedback" role="status" aria-live="polite"></section>
+    <section id="feedback" role="status" aria-live="polite" aria-atomic="true"></section>
     <div id="actions"></div>
    </aside></div>
    </section>`;
@@ -306,6 +364,10 @@ function startRound(i, q = 0, clear = false) {
   readAloud('prompt');
 }
 function questionBar() {
+  if (reviewing) {
+    $('#questions').innerHTML = `<span>第 ${roundIndex + 1} 关 · 第 ${question + 1} 题</span>`;
+    return;
+  }
   $('#questions').innerHTML =
     `<span>题</span>` +
     rounds()
@@ -384,23 +446,37 @@ function draw(from = null) {
 
 function control(c, i) {
   const v = values[i];
+  if (current().axes) return coordinateControls(v);
   if (c.type === 'touch') return '';
+  const several = current().controls.length > 1;
+  const done = several && confirmedStep(i);
+  const cue = !replaying && feedback && stepForCue() === i && !done;
+  const classes = ['control'];
+  if (cue) classes.push('guided');
+  if (done) classes.push('confirmed');
+  if (playing.id === 'D03' && c.type === 'action') classes.push('chipButtons');
+  if (playing.id === 'N13' && c.type === 'multi') classes.push('factorButtons');
+  const attrs = `class="${classes.join(' ')}" data-index="${i}"`;
+  const label = c.label ? `<b>${several ? stepTag(i) : ''}${c.label}</b>` : '';
   if (c.type === 'step')
-    return `<div class="control"><b>${c.label}</b><div role="group" aria-label="${c.label}" class="stepper">
+    return `<div ${attrs}>${label}<div role="group" aria-label="${c.label}" class="stepper">
  ${button('step/' + i + '/-1', icon('minus', 24), '', '减少' + c.label, v <= c.min ? 'disabled' : '')}
  <output aria-label="${c.label}">${v}${c.unit}</output>
  ${button('step/' + i + '/1', icon('plus', 24), '', '增加' + c.label, v >= c.max ? 'disabled' : '')}</div></div>`;
-  return `<div class="control${playing.id === 'D03' && c.type === 'action' ? ' chipButtons' : ''}">${c.label ? '<b>' + c.label + '</b>' : ''}<div class="options">
+  return `<div ${attrs}>${label}<div class="options" role="group" aria-label="${c.label || current().name}">
   ${c.items
     .map((item, j) => {
       const on = c.type === 'multi' ? (v >> j) & 1 : c.type === 'pick' && v === j;
       const face = c.symbols?.[j];
+      const trial = c.type === 'action' && playing.id === 'D06';
+      const disabled = trial && (j === 2 ? !v.length : v.length === c.goal.length);
+      const attrs = c.type === 'action' ? (disabled ? 'disabled' : '') : 'aria-pressed="' + !!on + '"';
       return button(
         'pick/' + i + '/' + j,
         face ? icon(face, 27) : item,
         (on ? 'on ' : '') + (face ? 'pictogram' : ''),
         face ? item : '',
-        c.type === 'action' ? '' : 'aria-pressed="' + !!on + '"',
+        attrs,
       );
     })
     .join('')}</div></div>`;
@@ -412,80 +488,134 @@ function update() {
   questionBar();
   showPartner();
   $('#controls').innerHTML = solved ? '' : t.controls.map(control).join('');
-  let msg = solved ? t.why : feedback ? (feedback === 'miss' && t.error) || t.hint : '';
-  if (typeof msg === 'function') msg = msg(values);
-  if (phase === 'demo' && playing.id === 'D06' && roundIndex === 1) msg = '示例 · ' + msg;
-  $('#feedback').className = solved ? 'yes' : feedback || 'rest';
-  $('#feedback').innerHTML = msg
-    ? `<div class="explain">${icon(phase === 'demo' ? 'book' : solved ? 'tick' : feedback === 'miss' ? 'miss' : 'hint', 22)}<span>${msg}</span>${readButton('feedback')}</div>`
-    : '';
+  $('[data-do="undo"]').disabled = !canUndo();
+  $('[data-do="replay"]').disabled = frames.length < 2;
+  feedbackView();
   const next = nextIndex(),
     finishNow = next === -1,
     changeRound = !finishNow && Math.floor(next / size()) !== roundIndex;
   const missed = finishNow && pending() !== -1;
   const label = missed ? '看进度' : finishNow ? '完成' : changeRound ? '下一关' : '下一题';
   $('#actions').innerHTML = solved
-    ? (phase === 'demo' ? button('retry', icon('reset') + '自己试', 'secondary') : '') +
-      button('next', label + icon(missed ? 'flag' : finishNow ? 'award' : changeRound ? 'next' : 'go'), 'primary')
-    : button('hint', icon('hint', 23), 'secondary', '提示') +
-      button('check', icon('tick', 23) + '检查', 'primary');
+    ? (phase === 'demo' ? button('retry', icon('pencil') + '自己试', 'primary') : '') +
+      button(
+        'next',
+        label + icon(missed ? 'flag' : finishNow ? 'award' : changeRound ? 'next' : 'go'),
+        phase === 'demo' ? 'secondary' : 'primary',
+      )
+    : practiceActions();
+  if (reviewing && solved) {
+    $('#actions').innerHTML =
+      phase === 'demo'
+        ? button('retry', icon('pencil') + '自己试', 'primary')
+        : button('retry', icon('reset'), 'secondary', '再练一次') +
+          button('leave', icon('back') + '回大厅', 'primary');
+  }
   if (active)
     main
-      .querySelector('[data-do="' + (solved && active === 'check' ? 'next' : active) + '"]')
+      .querySelector(solved && active === 'check' ? '#actions .primary' : '[data-do="' + active + '"]')
       ?.focus({ preventScroll: true });
 }
 function change(i, v, absolute = false) {
   if (phase !== 'play' || replaying) return;
-  if (reading?.target === 'feedback') stopReading();
   const c = current().controls[i],
     before = structuredClone(values);
   if (c.type === 'multi' || c.toggle) values[i] ^= 1 << v;
-  else if (c.type === 'action') values[i] = c.change(values[i], v);
-  else if (c.type === 'step') {
+  else if (c.type === 'action') {
+    values[i] = c.change(values[i], v);
+    if (playing.id === 'D06' && !values[i].length) values[1] = current().controls[1].start;
+  } else if (c.type === 'step') {
     if (Array.isArray(v)) values.splice(i, v.length, ...v);
     else values[i] = clamp(fmt(absolute ? v : values[i] + v * c.step), c.min, c.max);
   } else values[i] = v;
+  if (values.every((value, j) => sameAnswer(value, before[j]))) return;
+  // 一次拖动只占一个撤销位置。经过的多个格子都能实时看到，但松手后只记最终落点。
+  if (pointerDrag?.recorded) frames.pop();
+  if (pointerDrag) pointerDrag.recorded = true;
   frames.push(structuredClone(values));
   if (frames.length > 240) frames.splice(1, 1);
-  feedback = '';
-  draw(before);
-  update();
+  adjust(before);
   if (!pointerDrag) bouncePartner();
   chime([430 + i * 70 + (typeof values[i] === 'number' ? (values[i] % 8) * 32 : 0)], 0.026);
+}
+function adjust(before) {
+  if (reading?.target === 'feedback') stopReading();
+  if (feedback && feedback !== 'hint') feedback = 'guide';
+  draw(before);
+  update();
+}
+function canUndo() {
+  if (phase !== 'play' || frames.length < 2 || replaying) return false;
+  // 可以改判断，但不能通过撤销选择性地丢弃实验数据。
+  return playing.id !== 'D06' || roundIndex !== 1 || !values[0].length || sameAnswer(values[0], frames.at(-2)[0]);
+}
+function undo() {
+  if (!canUndo() || pointerDrag) return;
+  cancelChip();
+  const before = values;
+  frames.pop();
+  values = structuredClone(frames.at(-1));
+  adjust(before);
+}
+function restartQuestion() {
+  if (replaying) return;
+  const before = values;
+  if (phase === 'play') {
+    stopReading();
+    cancelChip();
+    values = initial(current());
+    if (!frames.length || values.some((v, i) => !sameAnswer(v, before[i]))) frames.push(structuredClone(values));
+    if (frames.length > 240) frames.splice(1, 1);
+    feedback = '';
+    learning.checked = null;
+    adjust(before);
+    readAloud('prompt');
+  } else {
+    record();
+    startRound(roundIndex, question, true);
+  }
 }
 function verify(t, v) {
   return t.check ? t.check(v) : t.controls.every((c, i) => v[i] === c.goal);
 }
 function check() {
-  if (phase !== 'play') return;
+  if (phase !== 'play' || replaying) return;
   if (verify(current(), values)) {
+    const firstPass = !passed(keyOf());
     phase = 'solved';
     feedback = '';
     completed |= 1 << keyOf();
-    progress.sheets[playing.id] = completed;
-    if (pending() === -1) {
+    learning.roundDone = firstPass && rounds()[roundIndex].every((_, q) => passed(keyOf(roundIndex, q)));
+    progress.sheets[playing.id] = (progress.sheets[playing.id] || 0) | completed;
+    planReview();
+    if (!reviewing && pending() === -1) {
       progress.stars[playing.id] = 1;
+      if (progress.resume?.id === playing.id) delete progress.resume;
       header();
-    }
+    } else bookmark();
     save();
     chime([523, 659, 784]);
     draw();
     update();
     bouncePartner(true);
-    celebrate();
+    if (learning.roundDone) celebrate();
   } else {
-    feedback = 'miss';
+    feedback = feedbackKind(current(), values);
+    learning.checked = structuredClone(values);
+    if (feedback === 'miss') learning.assisted = true;
     update();
-    chime([392, 330], 0.025);
-    if (!reduced())
-      $('#feedback').animate(
-        [{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }],
-        { duration: 245 },
-      );
   }
   showResult();
 }
 function hint() {
+  if (phase !== 'play' || replaying) return;
+  if (feedback) {
+    if (reading?.target === 'feedback') stopReading();
+    feedback = '';
+    update();
+    return;
+  }
+  learning.assisted = true;
   feedback = 'hint';
   update();
   showResult();
@@ -516,9 +646,9 @@ function spark(e) {
   ).onfinish = () => glow.remove();
 }
 function celebrate() {
-  const box = $('.frame');
+  const box = $('#partner');
   if (reduced()) return;
-  rep(20, (i) => {
+  rep(12, (i) => {
     const flake = document.createElement('i');
     flake.className = 'confetti';
     flake.style.background = paints[i % 6];
@@ -527,7 +657,10 @@ function celebrate() {
     flake.animate(
       [
         { transform: 'translate(0,-10px) rotate(0)' },
-        { transform: 'translate(' + (i % 2 ? 50 : -50) + 'px,440px) rotate(480deg)' },
+        {
+          transform: 'translate(' + (i % 2 ? 24 : -24) + 'px,' + box.clientHeight + 'px) rotate(300deg)',
+          opacity: 0,
+        },
       ],
       { duration: 950 + (i % 3) * 240, delay: i * 19, fill: 'both' },
     ).onfinish = () => flake.remove();
@@ -538,6 +671,8 @@ function finish() {
   const missed = pending() !== -1;
   const c = playing,
     next =
+      followers(c.id).find((x) => !hasStar(x.id) && x.grade === c.grade) ||
+      catalog.find((x) => x.grade === c.grade && !hasStar(x.id) && x.id !== c.id) ||
       followers(c.id).find((x) => !hasStar(x.id)) ||
       games.find((x) => !hasStar(x.id) && x.id !== c.id) ||
       games[(games.indexOf(c) + 1) % games.length];
@@ -551,10 +686,11 @@ function finish() {
   );
   if (!missed) readAloud('award');
 }
-function resetLesson(again = false) {
+function resetLesson(again = false, review = null) {
   records = [];
+  reviewing = Boolean(review);
   completed = again ? 0 : progress.sheets[playing.id] || 0;
-  const n = pending();
+  const n = review ? review.n : again ? 0 : restorePractice();
   if (n === -1) completed = 0;
   const first = Math.max(0, n);
   startRound(Math.floor(first / size()), first % size());
@@ -562,10 +698,13 @@ function resetLesson(again = false) {
 let returnPage = 'home',
   scrollPos = 0;
 function route() {
+  endReplay(false);
+  pausePractice();
   stopReading();
   dialog.close();
   const id = location.hash.slice(1),
-    c = byId(id);
+    review = reviewRoute(id),
+    c = byId(review ? review.id : id);
   if (c && page !== 'game') {
     returnPage = page || 'home';
     scrollPos = window.scrollY;
@@ -577,7 +716,7 @@ function route() {
   document.title = (c ? c.title : '数学探险岛') + ' · 叶老师趣味数学';
   if (c) {
     playing = c;
-    resetLesson();
+    resetLesson(false, review);
   } else if (page === 'map') knowledge();
   else library();
   window.scrollTo(0, prev === 'game' && page === returnPage ? scrollPos : 0);
@@ -611,7 +750,7 @@ document.addEventListener('click', (e) => {
       progress.voice = !progress.voice;
       save();
       btn.outerHTML = voiceSwitch();
-      if (progress.voice) readAloud($('#feedback .explain') ? 'feedback' : 'prompt');
+      if (progress.voice) readAloud(!replaying && $('#feedback .explain') ? 'feedback' : 'prompt');
       else stopReading();
       toast(progress.voice ? 'qinqin 自动朗读已开启' : '已切换为点读');
       break;
@@ -650,9 +789,11 @@ document.addEventListener('click', (e) => {
     case 'greet':
       greet();
       break;
-    case 'start':
-      location.hash = (games.find((c) => !hasStar(c.id)) || games[0]).id;
+    case 'start': {
+      const next = recommendedGame(matchingGames());
+      if (next) location.hash = next.id;
       break;
+    }
     case 'clear':
       filter = { grade: 0, area: '', term: '' };
       if (page === 'fav') location.hash = 'home';
@@ -698,14 +839,27 @@ document.addEventListener('click', (e) => {
     case 'pick':
       change(+a, +b);
       break;
+    case 'axis': {
+      const point = values[0];
+      const col = point % 10;
+      if (current().axes && (+a === 0 || col)) change(0, +a === 0 ? point - col + Number(b) : 10 * b + col, true);
+      break;
+    }
     case 'hint':
       hint();
+      break;
+    case 'example':
+    case 'sample':
+      openExample(Number(a || 0));
       break;
     case 'check':
       check();
       break;
     case 'demo': {
       dialog.close();
+      feedback = '';
+      learning.assisted = true;
+      learning.checked = null;
       phase = 'demo';
       const before = values;
       values = current().controls.map((c) => structuredClone(c.goal));
@@ -736,7 +890,10 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'retry':
-      startRound(roundIndex, question, true);
+      restartQuestion();
+      break;
+    case 'undo':
+      undo();
       break;
     case 'again':
       dialog.close();
@@ -749,6 +906,17 @@ document.addEventListener('click', (e) => {
     case 'replay':
       replay();
       break;
+    case 'backFrame':
+    case 'forwardFrame':
+      replayFrame(replaying.pos + (cmd === 'backFrame' ? -1 : 1), true);
+      break;
+    case 'playFrames':
+      replaying.paused = !replaying.paused;
+      replayFrame(!replaying.paused && replaying.pos === frames.length - 1 ? 0 : replaying.pos);
+      break;
+    case 'endReplay':
+      endReplay();
+      break;
     case 'leave':
       dialog.close();
       location.hash = returnPage;
@@ -756,16 +924,28 @@ document.addEventListener('click', (e) => {
   }
 });
 document.addEventListener('keydown', (e) => {
+  if (replaying && !dialog.open && e.key === 'Escape') {
+    endReplay();
+    return;
+  }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-touch],[data-stack]')) {
     e.preventDefault();
     e.target.closest('[data-touch],[data-stack]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopReading();
+  if (document.hidden) {
+    if (replaying) replayFrame(replaying.pos, true);
+    pausePractice();
+    stopReading();
+  } else if (page === 'home') welcomeChoice(matchingGames());
 });
+window.addEventListener('pagehide', pausePractice);
 window.addEventListener('pagehide', stopReading);
 dialog.addEventListener('cancel', stopReading);
+dialog.addEventListener('close', () => {
+  if (!dialog.open) dialog.replaceChildren();
+});
 document.addEventListener('fullscreenchange', header);
 window.addEventListener('hashchange', route);
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';

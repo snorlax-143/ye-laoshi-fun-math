@@ -59,6 +59,7 @@ lesson(
       [T('点灯', (1 << count) - 1, 0, true)],
       ([v]) => `还差 ${count - bits(v)} 盏。每盏只数一次。`,
       `一盏数一次，共 ${count} 盏。`,
+      { mark: ([v]) => (v ? '' : traceGuide(`M${360 - (count - 1) * 34} 230v-38m-10 11 10-11 10 11`)) },
     ),
     task(
       '从左数',
@@ -67,6 +68,7 @@ lesson(
       [T('点一盏', left, 0)],
       `它的左边还有 ${left - 1} 盏。`,
       `第 ${left} 盏指一个位置，左边有 ${left - 1} 盏。`,
+      { mark: () => traceGuide('M88 211H181m-13-11 13 11-13 11') },
     ),
     task(
       '从右数',
@@ -75,6 +77,7 @@ lesson(
       [T('点一盏', 9 - right, 0)],
       '最右边是第 1 盏。',
       `右起第 ${right} 盏，也是左起第 ${9 - right} 盏。`,
+      { mark: () => traceGuide('M598 211H505m13-11-13 11 13 11') },
     ),
   ],
 );
@@ -154,7 +157,10 @@ lesson(
         [K('千位', 0, 9, thousand), K('十位', 0, 9, tens)],
         '百位和个位用 0 占位。',
         `${thousand}000＋${tens}0＝${thousand * 1000 + tens * 10}。`,
-        { cue: '点数位，添一颗' },
+        {
+          cue: '点数位，添一颗',
+          mark: (_, i) => (i < 0 ? '' : traceGuide(`M${102 + 300 * i} 95h66`)),
+        },
       ),
       task(
         '比大小',
@@ -189,8 +195,8 @@ function sticks(tens, ones, groupBy = 10) {
     rep(ones, (i) =>
       movable(
         'rod' + i,
-        383 + (i % groupBy) * 30,
-        107 + Math.floor(i / groupBy) * 76,
+        383 + (i < groupBy ? i : i - groupBy) * 30,
+        i < groupBy ? 107 : 183,
         rod(i < groupBy ? '#efa123' : '#ef7142'),
       ),
     )
@@ -218,7 +224,7 @@ lesson(
       task(
         '合在一起',
         `${op}，散棒共几根？`,
-        ([v]) => sticks(tens, ones, lo) + endNote(`${lo} ＋ ${hi} ＝ ？`),
+        ([v], solved) => sticks(tens, ones, lo) + endNote(`${lo} ＋ ${hi} ＝ ${solved ? v : '？'}`),
         [K('散棒', lo, 18, ones, lo, ' 根')],
         `把 ${lo} 根和 ${hi} 根合起来。`,
         `${lo}＋${hi}＝${ones}。还能捆成 1 捆。`,
@@ -230,7 +236,12 @@ lesson(
         [K('新捆', 0, 1, 1, 0, ' 捆'), K('合计', tens * 10, tens * 10 + 19, a + b, (tens + 1) * 10, ' 根')],
         ([v]) => (v ? '每捆 10 根，再加散棒。' : '10 根换成 1 捆。'),
         `${ones} 个一换成 1 个十和 ${ones - 10} 个一，${op}＝${a + b}。`,
-        { tens, cue: '点散棒捆成十', zones: [zone(0, 30, 58, 660, 201, (x) => (x > 347 ? 1 : 0), 'tap')] },
+        {
+          tens,
+          cue: '点散棒捆成十',
+          mark: ([v]) => (v ? traceGuide(`M${48 + 58 * tens} 226h46`) : traceGuide('M372 168v12h292v-12')),
+          zones: [zone(0, 30, 58, 660, 201, (x) => (x > 347 ? 1 : 0), 'tap')],
+        },
       ),
       task(
         '退一当十',
@@ -360,6 +371,18 @@ function serve(tables, each, kind) {
     per ? `${n}÷${tables}＝${each}，每桌 ${each} 个。` : `${n}÷${each}＝${tables}，共 ${tables} 桌。`,
     {
       cue: per ? '点餐盘，每桌加一个' : '点加号摆桌，点盘收桌',
+      given: per ? tables : each,
+      mark: ([v]) => {
+        if (!per || !v) return '';
+        // 同时圈出各桌同一轮分到的点心。保留全部餐盘可点。
+        const dx = Math.min(173, 660 / tables),
+          scale = Math.min(1, dx / 161);
+        return rep(tables, (j) => {
+          const x = 360 + dx * (j - (tables - 1) / 2) + (v % 2 ? 0 : 20 * scale);
+          const y = 173 + (Math.ceil(v / 2) - 1) * 17 * scale;
+          return dot(x, y, 19 * scale, 'none', 'stroke="#974608" stroke-width="3"');
+        });
+      },
       error: ([v]) => {
         const left = n - v * (per ? tables : each);
         return left > 0 ? `还有 ${left} 个没摆。` : `多摆了 ${-left} 个。`;
@@ -826,11 +849,14 @@ function market(price, count, field) {
       '每本 ' + price + ' 元。付 ' + a[2] + ' 元能买几本？',
       '每本 ' + price + ' 元。买 ' + count + ' 本应付多少钱？',
     ][field],
-    ([v]) => {
-      const b = a.slice();
+    ([v], solved) => {
+      const b = a.slice(),
+        row = a.slice();
       b[field] = v;
+      row[field] = solved ? v : '？';
+      const bill = field === 2 && !solved ? '？' : b[0] * b[1];
       return (
-        table(['单价／元', '数量／本', '总价／元'], [b], { h: 57 }) +
+        table(['单价／元', '数量／本', '总价／元'], [row], { h: 57 }) +
         rep(b[1], (i) =>
           rise(
             g(
@@ -845,7 +871,7 @@ function market(price, count, field) {
         (field === 1 && v > Math.max(1, count - 6)
           ? hit(0, v - 1, rect(360 - b[1] * 26.5, 178, b[1] * 53, 72, 'transparent'), '收回一本书', 'returnBook')
           : '') +
-        endNote('核账　' + b[0] + ' × ' + b[1] + ' ＝ ' + b[0] * b[1] + ' 元')
+        endNote('核账　' + b[0] + ' × ' + b[1] + ' ＝ ' + bill + ' 元')
       );
     },
     [K(names[field], Math.max(1, a[field] - 6), a[field] + 3, a[field], Math.max(1, a[field] - 4), units[field])],
@@ -1129,14 +1155,20 @@ lesson(
         `${left}＋${right}＝${total} 格，每格 1/${n}。和是 ${total}/${n}。`,
         {
           cue: '拖黄条，再点下方纸带',
+          mark: ([v], i) => {
+            const x = 118 + (560 * (i ? v + right : left)) / n;
+            return i
+              ? traceGuide(`M${x} 134V175`) + path(`M${x} 182V231`, 'none', '#9e4714', 3, dash)
+              : traceGuide(`M${x} 70V139`);
+          },
           zones: [zone(0, 98, 65, 602, 80, (x) => ((x - 118) * n) / 560 - right / 2), band(n, 179, 1)],
         },
       ),
       task(
         '剪去一段',
         `${c}/${d} − ${e}/${f}。剪去红色部分，涂出剩余长度。`,
-        ([v, k]) =>
-          topNote(`${c}/${d} ＝ ${len}/${m}　　${e}/${f} ＝ ？/${m}`) +
+        ([v, k], solved) =>
+          topNote(`${c}/${d} ＝ ${len}/${m}　　${e}/${f} ＝ ${solved ? cut : '？'}/${m}`) +
           strip(85, m, len, sky, '原长') +
           rect(118 + ((len - v) * 560) / m, 85, (v * 560) / m, 49, '#fa7453d9', 5) +
           strip(183, m, k, leaf, '剩下') +
@@ -1152,11 +1184,11 @@ lesson(
     ];
   },
 );
-function layered(a, b, cols, rows, s, x) {
+function layered(a, b, cols, rows, s, x, frameOnly = false) {
   return (
     grid(x, 61, cols, rows, s, (i, j) => (i < a ? (j < b ? '#159c78' : '#8dd2fc') : pale), 3) +
     rect(x - 1, 60, s * a, s * rows, 'none', 5, 'stroke="' + blue + '" stroke-width="3"') +
-    endNote(`绿格 ${a * b}　共 ${cols * rows} 格`, ink, 22)
+    endNote((frameOnly ? '蓝框内 ' + a * rows : '涂绿 ' + a * b) + ' 格　共 ' + cols * rows + ' 格', ink, 22)
   );
 }
 lesson(
@@ -1176,7 +1208,7 @@ lesson(
       task(
         '框出一部分',
         `用蓝框取出整板的 ${a}/${n}。`,
-        ([v]) => layered(v, 0, n, m, s, x),
+        ([v]) => layered(v, 0, n, m, s, x, true),
         [K('蓝框', 1, n, a, 1, ' 列')],
         `平均分成 ${n} 列，框 ${a} 列。`,
         `${a * m} 格占整板的 ${a}/${n}。`,

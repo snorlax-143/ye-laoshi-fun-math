@@ -61,6 +61,12 @@ async function check() {
       await stopped();
       await press('hint');
       await speaking('feedback');
+      await press('example');
+      await speaking('example');
+      await press('sample/1');
+      await speaking('method');
+      await p.keyboard.press('Escape');
+      await stopped();
       await press('step/0/1');
       await stopped();
       await press('check');
@@ -84,18 +90,30 @@ async function check() {
       await press('teacher');
       await press('demo');
       await stopped();
-      // 三段依次播完，自动释放播放器。
+      // 缓冲后恢复播放也会再次触发 playing。每段结束时在切换音源之前记录实际播完的文件。
       await press('read/feedback');
       await speaking('feedback');
       await p.evaluate(() => {
         const player = reading.player;
-        window.partsPlayed = 1;
-        player.addEventListener('playing', () => window.partsPlayed++);
+        const lines = narrationParts(document.querySelector('[data-speech="feedback"]').textContent);
+        const sources = lines.map((line) => {
+          const key = qinqinClips[line];
+          const clip = document.getElementById('voice-' + key);
+          return clip
+            ? 'data:audio/mpeg;base64,' + clip.textContent
+            : new URL('app/voice/' + key + '.mp3', document.baseURI).href;
+        });
+        window.partsPlayed = [];
+        player.addEventListener(
+          'ended',
+          () => window.partsPlayed.push(sources.indexOf(player.currentSrc)),
+          true,
+        );
         player.defaultPlaybackRate = 4;
         player.playbackRate = 4;
       });
       await p.waitForFunction(() => reading === null);
-      assert.equal(await p.evaluate(() => partsPlayed), 3);
+      assert.deepEqual(await p.evaluate(() => partsPlayed), [0, 1, 2]);
       await press('voice');
       await speaking('feedback');
       await press('retry');

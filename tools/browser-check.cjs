@@ -116,9 +116,8 @@ async function check() {
         const assert = (v, t) => {
           if (!v) throw Error(playing.id + ' ' + roundIndex + '/' + question + ' ' + t);
         };
-        const fit = () => {
+        const fit = (svg = document.querySelector('#board>svg')) => {
           assert(document.documentElement.scrollWidth <= innerWidth + 1, '横向溢出');
-          const svg = document.querySelector('#board>svg');
           for (const text of svg.querySelectorAll('text')) {
             const r = text.getBoundingClientRect(),
               bound = svg.getBoundingClientRect();
@@ -154,9 +153,28 @@ async function check() {
           fit();
           press('hint');
           assert(voiced($('#feedback .explain span').textContent), '缺少提示录音');
+          const state = () => JSON.stringify([completed, values, frames, progress, feedback, phase]);
+          const beforeExample = state();
+          press('example');
+          const model = workedTask(playing.id, roundIndex, t);
+          const sampleSteps = exampleSteps(playing.id, roundIndex, model);
+          for (const [index, step] of sampleSteps.entries()) {
+            if (index) press('sample/' + index);
+            const svg = $('.sampleImage svg');
+            assert(
+              dialog.open && svg && !svg.querySelector('[data-touch],[data-stack],[tabindex]'),
+              '例题应为只读',
+            );
+            assert($('.samplePrompt strong').textContent === model.prompt && voiced(model.prompt), '例题朗读');
+            assert($('.sampleNote span').textContent === step.text && voiced(step.text), '例题步骤朗读');
+            assert(dialog.scrollWidth <= dialog.clientWidth + 1, '例题横向溢出');
+            if (question === 0) fit(svg);
+          }
+          press('close');
+          assert(!dialog.open && state() === beforeExample, '例题不应改动当前练习或记录');
           press('check');
-          assert(voiced($('#feedback .explain span').textContent), '缺少错答录音');
-          assert(phase === 'play' && feedback === 'miss' && $('#feedback').textContent.trim(), '错答被接受');
+          assert(voiced($('#feedback .explain span').textContent), '缺少起步录音');
+          assert(phase === 'play' && feedback === 'begin' && $('#feedback').textContent.trim(), '空题应引导开始');
           press('teacher');
           press('demo');
           assert(voiced($('#feedback .explain span').textContent), '缺少演示录音');
@@ -201,6 +219,8 @@ async function check() {
             '无法通过 ' + JSON.stringify(values),
           );
           assert(voiced($('#feedback .explain span').textContent), '缺少讲解录音');
+          assert(!!$('.reflect') === (question === size() - 1), '一组完成后再追问');
+          if ($('.reflect')) assert(voiced($('[data-speech="reflect"]').textContent), '缺少追问录音');
           assert(!reading, '点读模式不应自动播放');
           press('next');
         }
@@ -218,7 +238,7 @@ async function check() {
         ids.length +
         ' 款游戏，' +
         questions +
-        ' 题。错答、提示、讲解、重试、独立操作、通关、持久化均通过。',
+        ' 题。起步引导、例题、提示、讲解、追问、重试、独立操作、通关和持久化均通过。',
     );
   } finally {
     await browser.close();

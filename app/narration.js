@@ -8,16 +8,22 @@ function narrationParts(text) {
 // promises must never stop a newer question or start the next old clip.
 let reading = null;
 
+const readLabels = {
+  prompt: '朗读题目',
+  feedback: '朗读讲解',
+  reflect: '朗读追问',
+  example: '朗读例题',
+  method: '朗读做法',
+};
 function readButton(target) {
-  const label = target === 'prompt' ? '朗读题目' : '朗读讲解';
-  return button('read/' + target, icon('sound', 21), 'readBtn', label, 'aria-pressed="false"');
+  return button('read/' + target, icon('sound', 21), 'readBtn', readLabels[target], 'aria-pressed="false"');
 }
 
 function markReading(target, active) {
   document.getElementById('partner')?.classList.toggle('speaking', active && target !== 'award');
   const node = document.querySelector('[data-do="read/' + target + '"]');
   if (!node) return;
-  const label = active ? '停止朗读' : target === 'prompt' ? '朗读题目' : '朗读讲解';
+  const label = active ? '停止朗读' : readLabels[target];
   node.title = label;
   node.setAttribute('aria-label', label);
   node.setAttribute('aria-pressed', String(active));
@@ -48,7 +54,7 @@ function readAloud(target, manual = false) {
       ? current().prompt
       : target === 'award'
         ? '恭喜你，获得了一颗星星！'
-        : document.querySelector('#feedback .explain span')?.textContent;
+        : document.querySelector('[data-speech="' + target + '"]')?.textContent;
   if (!text) return;
   const queue = narrationParts(text);
   const player = new Audio();

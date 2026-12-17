@@ -30,15 +30,25 @@ function integer(value) {
 
 // 口语里把运算顺序说清楚。短句以数字开头时，先给出语境，避免把第一个数读得太轻。
 function classroom(t) {
+  if (t.startsWith('分针走二大格')) return t.replace('二大格', '两大格');
   if (t.startsWith('一盏数一次')) return t.replace('一盏数一次', '每盏灯只数一次');
   if (t.startsWith('每组都是'))
     return t.replaceAll('星', '星星').replaceAll('花', '花朵').replaceAll('球', '小球');
   if (t.includes('拃'))
     return t
       .replace(/^一拃(?=十)/, '已知一拃长')
-      .replace('每个人的一拃可能不同', '每个人量出的一拃，长度可能不同')
+      .replace('每个人的一拃可能不同', '每个人张开手量出的长度可能不同')
       .replaceAll('拃', '眨');
   if (t.startsWith('三乘以恩')) return '通用算式是，' + t;
+  if (t.startsWith('一千加')) return '算一算，' + t.replace('等于', '，等于');
+  if (t.startsWith('乙桌高')) return '看看乙桌，高度是' + t.slice(3);
+  if (t.endsWith('哪几种摆法每一航都满？'))
+    return '把这' + t.replace('，哪几种摆法每一航都满？', '排成几行。选出每一航都能排满的图。');
+  if (t.startsWith('图中有') && t.includes('搭恩间'))
+    return t.replace('图中有', '看图，这里有').replace('间。搭恩间需要几根', '间小屋。如果有恩间，要用几根边杆');
+  if (/^搭.+间，需要几根/.test(t)) return '如果' + t.replace('间，需要几根', '间小屋，需要几根边杆');
+  if (t.startsWith('对应边都按相同的比变化'))
+    return t.replace(/得到(.+)乘以(.+)，形状/, '横边是$1格，竖边是$2格，形状');
   if (t.startsWith('一只有')) return '数字' + t;
   if (t.startsWith('一又')) return '带分数' + t;
   if (/^一点.千克，每包/.test(t)) return '一共有' + t;
@@ -48,7 +58,7 @@ function classroom(t) {
   if (t.startsWith('底面')) return t.replace(/^底面([一二三四五])乘以([二三])厘米。/, '底面长$1厘米，宽$2厘米。');
   if (/^二零二.年二月有/.test(t)) return t.replace('年二月', '年的二月，').replace('天，', '天。');
   if (/^[一二三四五六七八九]航，/.test(t)) return '原来有' + t;
-  if (/^[三四二两]盘糖/.test(t)) return '有' + t.replace('添二个', '添两个');
+  if (/^[三四二两]盘糖/.test(t)) return '有' + t.replace('二盘', '两盘').replace('添二个', '添两个');
   if (t.startsWith('一点') && t.endsWith('等于多少？')) return '算一算，' + t;
   if ((/^[一五](加|乘以|点|百)/.test(t) || t.includes('乘以，')) && t.includes('等于'))
     return '列式计算，' + t.replace('等于', '，等于');
@@ -114,17 +124,21 @@ function lines() {
     'cover',
     'board',
     'characters',
+    'examples',
     'numbers',
     'geometry',
     'data',
     'life',
+    'scaffolds',
+    'coaching',
     'narration',
   ]
     .map((f) => fs.readFileSync(path.join(root, 'app', f + '.js'), 'utf8'))
     .join('\n');
-  const { lessons, narrationParts } = vm.runInNewContext(code + '\n;({lessons,narrationParts})', {
-    structuredClone,
-  });
+  const { lessons, narrationParts, coachingCards, coachingNotes, exampleSteps } = vm.runInNewContext(
+    code + '\n;({lessons,narrationParts,coachingCards,coachingNotes,exampleSteps})',
+    { structuredClone },
+  );
   const index = {},
     script = {};
   function add(text) {
@@ -137,7 +151,16 @@ function lines() {
     }
   }
   add('恭喜你，获得了一颗星星！');
+  Object.values(coachingNotes).forEach(add);
+  for (const card of Object.values(coachingCards).flat()) {
+    card.clues.forEach(add);
+    add(card.reflect);
+  }
   for (const [id, lesson] of Object.entries(lessons)) {
+    for (const [r, task] of lesson.worked.entries()) {
+      add(task.prompt);
+      for (const frame of exampleSteps(id, r, task)) add(frame.text);
+    }
     for (const [round, set] of lesson.rounds.entries())
       for (const task of set) {
         add(task.prompt);
@@ -160,6 +183,9 @@ function lines() {
             const samples = [];
             if (c.type === 'step') for (let n = c.min; n <= c.max; n += c.step) samples.push(n);
             if (c.type === 'pick') samples.push(...c.items.keys());
+            // 点灯的提示随已亮的灯数变化，覆盖中途求助的每个数量。
+            if (id === 'N01' && round === 0)
+              for (let mask = 1; mask < c.goal; mask = (mask << 1) | 1) samples.push(mask);
             if (c.type === 'action' && id === 'D06') for (let n = 0; n <= 20; n++) samples.push(Array(n).fill(0));
             for (const sample of samples) states.push(start.with(i, sample));
           }

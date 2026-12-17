@@ -110,6 +110,16 @@ function measure(a, b, unit, askStart = false) {
     '对准两端的虚线。从起点数到终点，要走几格？',
     b + ' − ' + a + '＝' + (b - a) + ' 厘米。尺上的数字表示位置，两个位置的差才是长度。',
     {
+      endMark: b,
+      mark: () => {
+        if (askStart) return traceGuide(`M${72 + b * 48} 244v-14`);
+        const x = 72 + a * 48;
+        return (
+          traceGuide(`M${x} 162v-9h48v9`) +
+          traceGuide(`M${x - 12} 229h24`) +
+          traceGuide(`M${72 + b * 48 - 12} 229h24`, '#2064b4')
+        );
+      },
       cue: askStart ? '拖动铅笔' : '',
       zones: askStart ? [zone(0, 52, 91, 616, 80, (x) => (x - 72) / 48 - (b - a) / 2)] : [],
     },
@@ -164,8 +174,8 @@ lesson('G03', '先量角，再根据边和角的特征辨认图形。', [120, 45
     const cards = list.map((draw, j) => [['①', '②', '③'][j], g(0, 0, draw, 'rotate(' + angle + ') scale(.85)')]);
     return { scene: ([u]) => choiceCards(cards, u, 165, 195, 204), target: list.indexOf(shapes[0]) };
   }
-  const a = choose(v, (i + 2) % 3, [19, 0, -14, 12][i]),
-    b = choose(w, i % 3, [0, 13, 18, -12][i]);
+  const a = choose(v, (i + 2) % 3, [19, 0, -14, 12, -7][i]),
+    b = choose(w, i % 3, [0, 13, 18, -12, 7][i]);
   return [
     task(
       '量角器',
@@ -229,7 +239,7 @@ function gardenFrog(happy) {
       (happy ? gleam(53, -12, 12, '#ffb41a') + gleam(-48, -23, 8, '#ffca30') : ''),
   );
 }
-function garden(cols, rows, { fences = 15, turf = rows, sideMode = false } = {}) {
+function garden(cols, rows, { fences = 15, turf = rows, sideMode = false, reveal = true } = {}) {
   const s = Math.min(45, 204 / rows, 334 / cols),
     w = cols * s,
     h = rows * s;
@@ -262,10 +272,10 @@ function garden(cols, rows, { fences = 15, turf = rows, sideMode = false } = {})
             j,
             segment +
               rect(
-                Math.min(x, x + dx * n * s) - (dx ? 0 : 19),
-                Math.min(y, y + dy * n * s) - (dy ? 0 : 19),
-                dx ? n * s : 38,
-                dy ? n * s : 38,
+                Math.min(x, x + dx * n * s) - (dx ? 0 : 32),
+                Math.min(y, y + dy * n * s) - (dy ? 0 : 32),
+                dx ? n * s : 64,
+                dy ? n * s : 64,
                 'transparent',
               ),
             ['上边', '右边', '下边', '左边'][j],
@@ -294,10 +304,20 @@ function garden(cols, rows, { fences = 15, turf = rows, sideMode = false } = {})
         txt(-57, h / 2 + 8, rows + ' 米', 21) +
         fence,
     ) +
-    badge(589, 112, '围栏 ' + sum(edges.map((e, i) => ((fences >> i) & 1) * e[4])) + ' 米', coral, 21, 180) +
+    badge(
+      589,
+      112,
+      reveal
+        ? '围栏 ' + sum(edges.map((e, i) => ((fences >> i) & 1) * e[4])) + ' 米'
+        : '已围 ' + bits(fences) + ' 条边',
+      coral,
+      21,
+      180,
+    ) +
     gardenFrog(sideMode ? fences === 15 : turf === rows) +
-    badge(589, 170, '草坪 ' + cols * turf + ' 平方米', mint, 20, 201) +
-    txt(589, 235, '每格 1 平方米', 19)
+    (sideMode
+      ? txt(589, 180, '每段长 1 米', 21)
+      : badge(589, 170, '草坪 ' + cols * turf + ' 平方米', mint, 20, 201) + txt(589, 235, '每格 1 平方米', 19))
   );
 }
 
@@ -319,10 +339,24 @@ lesson(
       task(
         '围一圈',
         `${w} 米 × ${h} 米。围一圈需要多少米？`,
-        ([v]) => garden(w, h, { fences: v, turf: 0, sideMode: true }),
+        ([v], solved = false) => garden(w, h, { fences: v, turf: 0, sideMode: true, reveal: solved }),
         [T('点四条边', 15, 0, true), K('周长', 0, 30, around, 0, ' 米', 2)],
         ([v]) => (v !== 15 ? '点亮四边，别留缺口。' : '两条长边和两条短边相加。'),
         `(${w}＋${h})×2＝${around} 米。`,
+        {
+          area: w * h,
+          mark: ([v, answer], i, kind) => {
+            const x = 285 - (w * s) / 2 + 10,
+              y = 160 - (h * s) / 2 + 10;
+            const a = w * s - 20,
+              b = h * s - 20;
+            const topRight = `M${x} ${y}h${a}v${b}`;
+            if (kind === 'example' && v === 3) return traceGuide(topRight);
+            if (kind === 'miss' && answer === half && i === 1)
+              return traceGuide(topRight) + traceGuide(`M${x + a} ${y + b}h-${a}v-${b}`, '#1e69ba');
+            return traceGuide(topRight + `h-${a}Z`);
+          },
+        },
       ),
       task(
         '铺满草坪',
@@ -360,7 +394,7 @@ lesson(
           ? '边长 1 分米的正方形有多少平方厘米？'
           : `每格 1 平方厘米。长 1 分米、宽 ${k} 厘米，面积是多少？`,
         ([v]) =>
-          grid(252, 164 - k * 11, 10, k, 22, (_, __, i) => (i < v ? leaf : '#fff')) +
+          grid(252, 164 - k * 11, 10, k, 22, (_, __, i) => (i < v ? leaf : '#cfe2e3')) +
           topNote('1 分米＝10 厘米') +
           endNote(`${v} 平方厘米`),
         [K('涂满', 0, 10 * k, 10 * k, 0, ' 格', 10)],
@@ -594,7 +628,7 @@ lesson(
   ([d, n, r], i) => {
     const area = fmt(r * r * 3.14),
       circ = fmt(2 * r * 3.14);
-    const features = ['宽', '长', '宽', '长'];
+    const feature = i % 2 ? '长' : '宽';
     return [
       task(
         '滚圆',
@@ -607,7 +641,7 @@ lesson(
       ),
       task(
         '切圆',
-        `切成 ${n} 片。拼成的近似长方形，${features[i]}接近什么？`,
+        `切成 ${n} 片。拼成的近似长方形，${feature}接近什么？`,
         ([v]) =>
           sectors(v) +
           hit(
@@ -617,7 +651,7 @@ lesson(
             v === 24 ? '把圆恢复为 8 片' : '再分细一些',
             'cut',
           ),
-        [K('扇形', 8, 24, n, 8, ' 片', 4), O(features[i] + '接近', ['半径', '直径', '半周长'], i % 2 ? 2 : 0)],
+        [K('扇形', 8, 24, n, 8, ' 片', 4), O(feature + '接近', ['半径', '直径', '半周长'], i % 2 ? 2 : 0)],
         '看扇形的尖端和圆弧各在拼图的哪一边。',
         '长约为半周长 πr，宽约为半径 r，所以圆面积是 πr²。',
         { cue: ([v]) => (v === 24 ? '点圆，回到 8 片' : '点圆，多切 4 片') },
@@ -654,7 +688,7 @@ lesson(
     ];
   },
 );
-function cubeStack(a, b, layers) {
+function cubeStack(a, b, layers, solved) {
   const s = Math.min(44, 320 / (a + b * 0.66), 216 / (layers + 0.45 * b));
   return (
     rep(layers, (k) =>
@@ -672,7 +706,7 @@ function cubeStack(a, b, layers) {
     ) +
     badge(105, 130, `一层 ${a} × ${b}`, mint, 20) +
     badge(612, 130, layers + ' 层', blue) +
-    endNote(`${a * b * layers} 块`)
+    endNote(solved ? `${a * b * layers} 块` : `${a} × ${b} × ${layers} ＝ ？`, ink, 22)
   );
 }
 function net(v, a, b, c) {
@@ -737,7 +771,7 @@ lesson(
       task(
         '逐层装箱',
         `底面 ${a}×${b} 厘米。装到高 ${c} 厘米，体积是多少？`,
-        ([v]) => cubeStack(a, b, v),
+        ([v], solved) => cubeStack(a, b, v, solved),
         [K('层数', 1, 5, c, 1, ' 层'), picks('体积（cm³）', volume, [area, a * b], i)],
         `每层 ${a * b} 个单位立方体。`,
         `${a}×${b}×${c}＝${volume} 立方厘米。`,
@@ -793,12 +827,14 @@ lesson(
       '展开后，竖边对应什么？',
       '底面周长 24 厘米，高 12 厘米。展开后横边多长？',
       '底面周长 30 厘米，高 15 厘米。侧面积是多少？',
+      '底面周长 20 厘米，高 10 厘米。侧面积是多少？',
     ];
     const choices = [
       ['底面周长', '底面直径'],
       ['半径', '高'],
       ['12 cm', '24 cm'],
       ['450 cm²', '90 cm²'],
+      ['200 cm²', '30 cm²'],
     ];
     return [
       task(
@@ -815,16 +851,17 @@ lesson(
           ) +
           plank(308, 93, 264, 139, '#a9eed5', 0) +
           (i === 1 ? line(572, 93, 572, 232, coral, 6) : line(308, 93, 572, 93, coral, 5)) +
-          txt(440, 75, ['长', '长', '？', '30 cm'][i], 23) +
-          txt(618, 168, ['高', '？', '12 cm', '15 cm'][i], 21) +
+          txt(440, 75, ['长', '长', '？', '30 cm', '20 cm'][i], 23) +
+          txt(618, 168, ['高', '？', '12 cm', '15 cm', '10 cm'][i], 21) +
           (v < 0 ? '' : endNote(choices[i][v])),
-        [O('', choices[i], [0, 1, 1, 0][i])],
+        [O('', choices[i], [0, 1, 1, 0, 0][i])],
         '侧面绕底面一周，剪开后高不变。',
         [
           '展开后，长等于底面周长。',
           '竖边就是圆柱的高。',
           '横边等于底面周长 24 厘米。',
           '底面周长乘高，30×15＝450 平方厘米。',
+          '底面周长乘高，20×10＝200 平方厘米。',
         ][i],
       ),
       task(
@@ -886,17 +923,21 @@ function treasure(x, y, hint, ox = 0, oy = 0) {
           263,
           rep(7, (i) => line(i * 50, 0, i * 50, -216, '#8db6ba', 2) + txt(i * 50, 28, i, 19)) +
             rep(5, (i) => line(0, -i * 50, 320, -i * 50, '#8db6ba', 2) + (i ? txt(-23, -i * 50 + 6, i, 19) : '')) +
-            (v
-              ? path(
-                  `M${ox * 50} ${-oy * 50}H${a * 50}V${-b * 50}`,
-                  'none',
-                  mint,
-                  5,
-                  'class="trail" pathLength="1"',
-                ) +
-                line(a * 50, -b * 50, 0, -b * 50, mint, 2, dash) +
-                (ox ? line(a * 50, 0, a * 50, -b * 50, mint, 2, dash) : '')
-              : '') +
+            (a && !b
+              ? rect(a * 50 - 16, -216, 32, 216, '#21b88c36', 12) +
+                line(ox * 50, -oy * 50, a * 50, -oy * 50, mint, 5) +
+                line(a * 50, 0, a * 50, -216, mint, 3, dash)
+              : v
+                ? path(
+                    `M${ox * 50} ${-oy * 50}H${a * 50}V${-b * 50}`,
+                    'none',
+                    mint,
+                    5,
+                    'class="trail" pathLength="1"',
+                  ) +
+                  line(a * 50, -b * 50, 0, -b * 50, mint, 2, dash) +
+                  (ox ? line(a * 50, 0, a * 50, -b * 50, mint, 2, dash) : '')
+                : '') +
             (ox ? dot(ox * 50, -oy * 50, 10, rose) + txt(ox * 50, -oy * 50 - 18, '起点', 19, coral) : '') +
             rep(24, (i) => {
               const u = (i % 6) + 1,
@@ -916,12 +957,23 @@ function treasure(x, y, hint, ox = 0, oy = 0) {
         treasureBox(solved) +
         txt(567, 264, '列 →', 21) +
         txt(143, 61, '行 ↑', 21) +
-        badge(95, 161, v ? '(' + a + ', ' + b + ')' : '(?, ?)', mint)
+        badge(95, 161, v ? '(' + a + ', ' + (b || '?') + ')' : '(?, ?)', mint)
       );
     },
     [T('先列后行', target, 0)],
     '先沿下边找到第 ' + x + ' 列，再往上找到第 ' + y + ' 行。',
     '数对中的第一个数是列，第二个数是行。宝藏在 (' + x + ', ' + y + ')。',
+    {
+      axes: [6, 4],
+      mark: ([v], i, kind) => {
+        const a = v % 10,
+          b = Math.floor(v / 10);
+        if (a && !b) return traceGuide('M161 262V86m-9 12 9-12 9 12', '#2064b4');
+        if (kind === 'miss' && a === x) return traceGuide(`M${219 + 50 * a} 259V53`, '#2064b4');
+        if (kind === 'miss' && b === y) return traceGuide(`M208 ${275 - 50 * b}H523`);
+        return traceGuide('M207 305H516m-12-9 12 9-12 9') + traceGuide('M161 262V86m-9 12 9-12 9 12', '#2064b4');
+      },
+    },
   );
 }
 
@@ -965,6 +1017,19 @@ function scaleTask(w, h, factor) {
     '对应边都按相同的比变化，得到 ' + w * factor + '×' + h * factor + '，形状保持不变。',
     {
       cue: '在右图拖出长方形',
+      mark: ([a, b], i) =>
+        [
+          [w, h],
+          [a, b],
+        ]
+          .map(([cols, rows], j) => {
+            const x = 61 + 357 * j;
+            return (
+              (i === 1 ? '' : traceGuide(`M${x} 242v8h${cols * 28}v-8`)) +
+              (i === 0 ? '' : traceGuide(`M${x - 6} 236h-8v-${rows * 28}h8`, '#2064b4'))
+            );
+          })
+          .join(''),
       zones: [
         zone(0, 418, 12, 224, 224, (x, y) => [Math.ceil((x - 418) / 28), Math.ceil((236 - y) / 28)], 'grab'),
       ],
@@ -981,5 +1046,5 @@ lesson(
     [4, 2, 1, 1, 8, 2],
     [1, 3, 2, 2, 4, 8],
   ],
-  ([a, b, c, d, e, f]) => [scaleTask(a, b, 2), scaleTask(c, d, 3), scaleTask(e, f, 0.5)],
+  ([a, b, c, d, e, f, factor = 3]) => [scaleTask(a, b, 2), scaleTask(c, d, factor), scaleTask(e, f, 0.5)],
 );
